@@ -6,7 +6,7 @@ let package = Package(
   platforms: [.iOS(.v15), .macOS(.v13)],
   products: [.library(name: "PlaceVybesVideoEngine", targets: ["PlaceVybesVideoEngine"])],
   targets: [
-    .target(name: "PlaceVybesVideoEngine", path: "native/apple"),
+    .target(name: "PlaceVybesVideoEngine", path: "native/apple", exclude: ["PlaceVybesVideoEngineModule.swift", "PlaceVybesVideoEngine.podspec"]),
     .testTarget(name: "PlaceVybesVideoEngineTests", dependencies: ["PlaceVybesVideoEngine"], path: "native/apple-tests"),
   ]
 )

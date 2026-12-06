@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-const { adjustTrim, finishTrim, openEmbeddedEditor } = await import(process.env.EDITOR_TEST_ENTRY);
+const { adjustTrim, finishTrim, initialTrimRange, openEmbeddedEditor } = await import(process.env.EDITOR_TEST_ENTRY);
+
+test('starts with a valid range inside the source and any Studio limit', () => {
+  assert.deepEqual(initialTrimRange(5000), { startMs: 0, endMs: 5000 });
+  assert.deepEqual(initialTrimRange(5000, 2500), { startMs: 0, endMs: 2500 });
+  assert.throws(() => initialTrimRange(0), /duration/);
+  assert.throws(() => initialTrimRange(5000, Number.NaN), /duration/);
+});
 
 test('uses the timeline engine and bounds a trim to the available clip', () => {
   assert.deepEqual(adjustTrim(9000, { startMs: 2000, endMs: 6000 }, 'start', 99999), { startMs: 5750, endMs: 6000 });
