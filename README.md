@@ -310,3 +310,13 @@ MIT License - see LICENSE file for details
 ---
 
 Built with ❤️ for the mobile video editing community
+
+## Native export for embedding (in development)
+
+`PlaceVybesVideoEngine` is the start of an independent Apple export engine.
+It trims a local clip to a new MP4, rejects invalid input, validates the
+rendered file, and does not call Zluck or a desktop FFmpeg executable.
+Run `swift test` on macOS: the integration test encodes a synthetic source,
+trims it, decodes a resulting frame and checks that the source was unchanged.
+This does not yet connect the standalone editor screen to the new engine or
+implement overlays, voiceover, projects or an Android exporter.
