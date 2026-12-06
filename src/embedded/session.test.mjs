@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-const { adjustTrim, finishTrim, initialTrimRange, openEmbeddedEditor, createTrimProject, saveEditProject, loadEditProject, resolveSavedTrim } = await import(process.env.EDITOR_TEST_ENTRY);
+const { adjustTrim, finishTrim, initialTrimRange, openEmbeddedEditor, applyTimelineEdit, compileClipTimeline, createTrimProject, saveEditProject, loadEditProject, resolveSavedTrim } = await import(process.env.EDITOR_TEST_ENTRY);
+
+test('split, append, and reorder preserve the source and compile to an ordered timeline', () => {
+  const original = createTrimProject({ id: 'draft001', assetId: 'a', sourceDurationMs: 4000, maxDurationMs: 3500, updatedAtMs: 0 });
+  const split = applyTimelineEdit(original, { kind: 'split', clipIndex: 0, sourceTimeMs: 1000 }, 1);
+  const appended = applyTimelineEdit(split, { kind: 'append', assetId: 'b', sourceDurationMs: 500 }, 2);
+  const reordered = applyTimelineEdit(appended, { kind: 'move', clipIndex: 2, toClipIndex: 1 }, 3);
+  const timeline = compileClipTimeline(reordered);
+  assert.deepEqual(timeline.clips.map(({ assetId, trim, timelineStartMs, timelineEndMs }) => [assetId, trim.startMs, trim.endMs, timelineStartMs, timelineEndMs]), [
+    ['a', 0, 1000, 0, 1000], ['b', 0, 500, 1000, 1500], ['a', 1000, 3500, 1500, 4000],
+  ]);
+  assert.equal(timeline.durationMs, 4000);
+  assert.equal(original.clips.length, 1);
+  assert.equal(compileClipTimeline(applyTimelineEdit(reordered, { kind: 'remove', clipIndex: 1 }, 4)).durationMs, 3500);
+});
+
+test('does not create empty clips, sparse orders, or empty projects', () => {
+  const project = createTrimProject({ id: 'draft001', assetId: 'a', sourceDurationMs: 4000, updatedAtMs: 0 });
+  assert.throws(() => applyTimelineEdit(project, { kind: 'split', clipIndex: 0, sourceTimeMs: 4000 }, 1), /inside/);
+  assert.throws(() => applyTimelineEdit(project, { kind: 'move', clipIndex: 0, toClipIndex: 2 }, 1), /position/);
+  assert.throws(() => applyTimelineEdit(project, { kind: 'remove', clipIndex: 0 }, 1), /at least one/);
+});
 
 test('saves projects by private asset ID and resumes precisely at the saved range', async () => {
   const values = new Map();
