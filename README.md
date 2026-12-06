@@ -6,18 +6,17 @@ This fork ships a small TypeScript entry point for a React Native host.
 Install a pinned Git commit as `@neltoby/react-native-video-editor`. No
 standalone app setup, FFmpeg binary, or runtime peer installation is required.
 
-`openEmbeddedEditor` accepts a host editor and local file inspection driver.
-The initial PlaceVybes driver uses its existing native editing engine for
-real trim, crop, overlay, and audio output. The fork validates that the
-returned file exists and is nonempty before completing the session.
+The `editor` entry exposes the fork's embedded trim screen. It pairs the
+fork's timeline solver with its own Expo native module: AVFoundation on iOS,
+Media3 Transformer on Android. The host supplies preview playback and owns the
+draft; it does not supply a third-party video editor or exporter.
 `adjustTrim` reuses this project's timeline solver, and `finishTrim`
 rejects unmodified or missing output when a trim was requested. The demo
 app below is separate and is not the dependency entry point.
 
-The full multi-track editor, native export independent of the host, animated
-overlays, voice automation, and 4K claims in the upstream README are not
-accepted as PlaceVybes features. Ship them only after real device export
-checks. Missing native support must never fall back to a simulated export.
+The multi-track demo, animated overlays, voiceover, saved projects, and 4K
+claims in the upstream README are not supported by the embedded trim screen.
+Missing native support must never fall back to a simulated export.
 
 ![Build Status](https://img.shields.io/github/actions/workflow/status/JahanzaibJameel/-React-Native-Video-Editor/ci.yml?branch=main)
 ![Coverage](https://img.shields.io/codecov/c/github/JahanzaibJameel/-React-Native-Video-Editor)
@@ -311,12 +310,15 @@ MIT License - see LICENSE file for details
 
 Built with ❤️ for the mobile video editing community
 
-## Native export for embedding (in development)
+## Native export for embedding
 
 `PlaceVybesVideoEngine` is the start of an independent Apple export engine.
 It trims a local clip to a new MP4, rejects invalid input, validates the
 rendered file, and does not call Zluck or a desktop FFmpeg executable.
 Run `swift test` on macOS: the integration test encodes a synthetic source,
 trims it, decodes a resulting frame and checks that the source was unchanged.
-This does not yet connect the standalone editor screen to the new engine or
-implement overlays, voiceover, projects or an Android exporter.
+Android's Gradle module includes range unit tests and an on-device test that
+decodes the trimmed MP4 and checks that the original bytes are unchanged.
+The test uses a synthetic three-second color-bar clip. In the Expo host's
+Android project, run `./gradlew projects` to find the autolinked scoped project,
+then its `testDebugUnitTest` and `connectedDebugAndroidTest` tasks.

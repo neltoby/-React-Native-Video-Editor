@@ -3,11 +3,19 @@ import type { Track } from '../types/timeline';
 
 export type TrimRange = { startMs: number; endMs: number };
 export type TrimRequest = TrimRange & { sourceUri: string };
-export type EditedClip = { uri: string; size: number; mimeType: 'video/mp4' | 'video/quicktime' };
+export type EditedClip = { uri: string; size: number; mimeType: 'video/mp4' | 'video/quicktime'; durationMs?: number };
 export type TrimExporter = (request: TrimRequest) => Promise<EditedClip>;
 
 export function isLocalClipUri(uri: string) {
   return /^file:\/\/\/[^/]|^content:\/\/[^/]/i.test(uri);
+}
+
+export function initialTrimRange(durationMs: number, maxDurationMs?: number): TrimRange {
+  if (!Number.isSafeInteger(durationMs) || durationMs <= 0 ||
+    (maxDurationMs !== undefined && (!Number.isSafeInteger(maxDurationMs) || maxDurationMs <= 0))) {
+    throw new Error('Could not read the video duration.');
+  }
+  return { startMs: 0, endMs: Math.min(durationMs, maxDurationMs ?? durationMs) };
 }
 
 function oneClip(durationMs: number): Track {
