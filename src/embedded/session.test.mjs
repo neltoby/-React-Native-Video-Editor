@@ -1,6 +1,31 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-const { adjustTrim, finishTrim, initialTrimRange, openEmbeddedEditor } = await import(process.env.EDITOR_TEST_ENTRY);
+const { adjustTrim, finishTrim, initialTrimRange, openEmbeddedEditor, createTrimProject, saveEditProject, loadEditProject, resolveSavedTrim } = await import(process.env.EDITOR_TEST_ENTRY);
+
+test('saves projects by private asset ID and resumes precisely at the saved range', async () => {
+  const values = new Map();
+  const store = { read: async (id) => values.get(id) ?? null, write: async (id, value) => { values.set(id, value); } };
+  const project = createTrimProject({ id: 'draft001', assetId: 'source001', sourceDurationMs: 4000, updatedAtMs: 50 });
+  project.clips[0].trim = { startMs: 250, endMs: 3500 };
+  await saveEditProject(store, project);
+  assert.equal(values.get('draft001').includes('file://'), false);
+  const resumed = await loadEditProject(store, 'draft001');
+  assert.deepEqual(await resolveSavedTrim(resumed, async id => { assert.equal(id, 'source001'); return 'file:///private.mp4'; }), {
+    sourceUri: 'file:///private.mp4', durationMs: 4000, initialRange: { startMs: 250, endMs: 3500 },
+  });
+  await assert.rejects(resolveSavedTrim(resumed, async () => null), /no longer available/);
+});
+
+test('rejects unsupported drafts, invalid source IDs and off-clip ranges instead of guessing', async () => {
+  const read = (value) => ({ read: async () => JSON.stringify(value), write: async () => assert.fail() });
+  const project = createTrimProject({ id: 'draft001', assetId: 'source001', sourceDurationMs: 4000, updatedAtMs: 0 });
+  await assert.rejects(loadEditProject(read({ ...project, version: 2 }), project.id), /unsupported/);
+  await assert.rejects(loadEditProject(read(project), '../draft001'), /Invalid editor project ID/);
+  await assert.rejects(loadEditProject(read(project), 'another-draft'), /does not match/);
+  await assert.rejects(loadEditProject(read({ ...project, clips: [{ ...project.clips[0], assetId: 'https://example.invalid/token' }] }), project.id), /invalid clip/);
+  await assert.rejects(loadEditProject(read({ ...project, clips: [{ ...project.clips[0], trim: { startMs: 20, endMs: 4001 } }] }), project.id), /invalid clip/);
+  await assert.rejects(resolveSavedTrim({ ...project, clips: [...project.clips, ...project.clips] }, async () => assert.fail()), /multi-clip/);
+});
 
 test('starts with a valid range inside the source and any Studio limit', () => {
   assert.deepEqual(initialTrimRange(5000), { startMs: 0, endMs: 5000 });
