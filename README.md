@@ -322,3 +322,13 @@ decodes the trimmed MP4 and checks that the original bytes are unchanged.
 The test uses a synthetic three-second color-bar clip. In the Expo host's
 Android project, run `./gradlew projects` to find the autolinked scoped project,
 then its `testDebugUnitTest` and `connectedDebugAndroidTest` tasks.
+
+### Mixed-media renderer (not yet exposed in the editor screen)
+
+`buildMediaRenderPlan` builds a bounded timeline of vertical video clips and
+photo holds, with separately positioned audio from local songs, videos or an
+already recorded voiceover. Bridge `exportTimelineAsync(JSON.stringify(plan))`
+to render it on-device. The existing trim button still uses the single-clip
+export path. A composer UI, microphone recording, and matching preview are
+separate from the render API. The Apple integration test decodes the result;
+run the matching Android instrumentation test before enabling this path there.
