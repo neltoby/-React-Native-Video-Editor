@@ -45,6 +45,18 @@ internal class ClipExporter(private val context: Context) {
 
   suspend fun export(source: Uri, range: ClipRange): ExportedClip {
     withContext(Dispatchers.IO) { range.requireWithin(inspect(source)) }
+    val item = MediaItem.Builder().setUri(source).setClippingConfiguration(
+      MediaItem.ClippingConfiguration.Builder()
+        .setStartPositionMs(range.startMs).setEndPositionMs(range.endMs).build(),
+    ).build()
+    val edited = EditedMediaItem.Builder(item).build()
+    return exportToNewFile { transformer, outputPath -> transformer.start(edited, outputPath) }
+  }
+
+  suspend fun exportComposition(composition: Composition): ExportedClip =
+    exportToNewFile { transformer, outputPath -> transformer.start(composition, outputPath) }
+
+  private suspend fun exportToNewFile(start: (Transformer, String) -> Unit): ExportedClip {
     val directory = File(context.cacheDir, "placevybes-video-editor")
     val id = UUID.randomUUID().toString()
     val scratch = File(directory, "$id.part.mp4")
@@ -52,12 +64,8 @@ internal class ClipExporter(private val context: Context) {
     var delivered = false
     try {
       withContext(Dispatchers.IO) { check(directory.isDirectory || directory.mkdirs()) { "Could not prepare video storage." } }
-      val item = MediaItem.Builder().setUri(source).setClippingConfiguration(
-        MediaItem.ClippingConfiguration.Builder()
-          .setStartPositionMs(range.startMs).setEndPositionMs(range.endMs).build(),
-      ).build()
       // No MP4 edit-list optimization: removed frames must not be in output.
-      withContext(Dispatchers.Main.immediate) { render(EditedMediaItem.Builder(item).build(), scratch) }
+      withContext(Dispatchers.Main.immediate) { render(scratch, start) }
       val clip = withContext(Dispatchers.IO) {
         val durationMs = inspect(Uri.fromFile(scratch))
         val size = scratch.length()
@@ -74,7 +82,7 @@ internal class ClipExporter(private val context: Context) {
     }
   }
 
-  private suspend fun render(item: EditedMediaItem, scratch: File): Unit = suspendCancellableCoroutine { continuation ->
+  private suspend fun render(scratch: File, start: (Transformer, String) -> Unit): Unit = suspendCancellableCoroutine { continuation ->
     val transformer = Transformer.Builder(context)
       .setVideoMimeType(MimeTypes.VIDEO_H264)
       .setAudioMimeType(MimeTypes.AUDIO_AAC)
@@ -89,6 +97,6 @@ internal class ClipExporter(private val context: Context) {
       }).build()
     val main = Handler(Looper.getMainLooper())
     continuation.invokeOnCancellation { main.post { transformer.cancel() } }
-    if (continuation.isActive) transformer.start(item, scratch.absolutePath)
+    if (continuation.isActive) start(transformer, scratch.absolutePath)
   }
 }

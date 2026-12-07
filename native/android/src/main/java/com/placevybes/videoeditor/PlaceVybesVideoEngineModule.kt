@@ -20,9 +20,16 @@ class PlaceVybesVideoEngineModule : Module() {
         "Select a valid video range."
       }
       val clip = exporter().export(Uri.parse(uri), ClipRange(startMs.toLong(), endMs.toLong()))
-      mapOf("uri" to clip.uri, "size" to clip.size.toDouble(), "durationMs" to clip.durationMs.toDouble(), "mimeType" to "video/mp4")
+      result(clip)
+    }
+
+    AsyncFunction("exportTimelineAsync") Coroutine { encoded: String ->
+      result(MediaTimelineExporter(context()).export(encoded))
     }
   }
 
-  private fun exporter() = ClipExporter(checkNotNull(appContext.reactContext).applicationContext)
+  private fun exporter() = ClipExporter(context())
+  private fun context() = checkNotNull(appContext.reactContext).applicationContext
+  private fun result(clip: ExportedClip) =
+    mapOf("uri" to clip.uri, "size" to clip.size.toDouble(), "durationMs" to clip.durationMs.toDouble(), "mimeType" to "video/mp4")
 }

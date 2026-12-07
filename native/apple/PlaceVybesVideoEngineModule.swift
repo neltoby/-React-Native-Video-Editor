@@ -18,12 +18,25 @@ public final class PlaceVybesVideoEngineModule: Module {
     AsyncFunction("exportTrimAsync") { (uri: String, startMs: Double, endMs: Double) async throws -> [String: Any] in
       guard let start = Int64(exactly: startMs), let end = Int64(exactly: endMs) else { throw ClipExportError.invalidRange }
       let source = try Self.localFile(uri)
-      let directory = FileManager.default.temporaryDirectory.appendingPathComponent("placevybes-video-editor", isDirectory: true)
-      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-      let destination = directory.appendingPathComponent("\(UUID().uuidString).mp4")
-      let clip = try await ClipExporter.export(source: source, range: .init(startMs: start, endMs: end), to: destination)
-      return ["uri": clip.url.absoluteString, "size": Double(clip.size), "durationMs": Double(clip.durationMs), "mimeType": "video/mp4"]
+      let clip = try await ClipExporter.export(source: source, range: .init(startMs: start, endMs: end), to: Self.destination())
+      return Self.result(clip)
     }
+
+    AsyncFunction("exportTimelineAsync") { (encoded: String) async throws -> [String: Any] in
+      guard encoded.utf8.count <= 65_536 else { throw ClipExportError.invalidRange }
+      let timeline = try JSONDecoder().decode(MediaTimeline.self, from: Data(encoded.utf8))
+      return Self.result(try await MediaTimelineExporter.export(timeline, to: Self.destination()))
+    }
+  }
+
+  private static func destination() throws -> URL {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent("placevybes-video-editor", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory.appendingPathComponent("\(UUID().uuidString).mp4")
+  }
+
+  private static func result(_ clip: ExportedClip) -> [String: Any] {
+    ["uri": clip.url.absoluteString, "size": Double(clip.size), "durationMs": Double(clip.durationMs), "mimeType": "video/mp4"]
   }
 
   private static func localFile(_ uri: String) throws -> URL {
