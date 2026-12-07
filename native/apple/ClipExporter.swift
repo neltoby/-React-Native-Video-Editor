@@ -59,6 +59,14 @@ public enum ClipExporter {
     guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality),
           session.supportedFileTypes.contains(.mp4) else { throw ClipExportError.unavailable }
 
+    session.timeRange = timeRange
+    return try await finish(session: session, to: destination)
+  }
+
+  static func finish(session: AVAssetExportSession, to destination: URL) async throws -> ExportedClip {
+    let fs = FileManager.default
+    guard destination.isFileURL, destination.pathExtension.lowercased() == "mp4",
+          !fs.fileExists(atPath: destination.path) else { throw ClipExportError.invalidDestination }
     // An atomic move keeps incomplete output away from the draft and protects
     // even a destination created by another export after the initial check.
     let workFolder = destination.deletingLastPathComponent().appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -67,7 +75,6 @@ public enum ClipExporter {
     let scratch = workFolder.appendingPathComponent("clip.mp4")
     session.outputURL = scratch
     session.outputFileType = .mp4
-    session.timeRange = timeRange
     session.shouldOptimizeForNetworkUse = true
 
     try await SessionRun(session).export()

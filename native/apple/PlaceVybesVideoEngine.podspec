@@ -11,5 +11,5 @@ Pod::Spec.new do |s|
   s.source_files = '*.swift'
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'AVFoundation', 'CoreMedia'
+  s.frameworks = 'AVFoundation', 'CoreMedia', 'ImageIO', 'CoreVideo', 'CoreGraphics'
 end
