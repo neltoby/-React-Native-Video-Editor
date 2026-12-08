@@ -33,7 +33,10 @@ enum StillClipWriter {
     CVPixelBufferUnlockBaseAddress(pixel, [])
     guard drawn else { throw ClipExportError.invalidSource }
     // Repeat one retained buffer; never hold a video worth of decoded frames.
-    let frames = max(1, (durationMs * 30 + 999) / 1000)
+    // Leave one complete frame beyond the edit boundary. Some encoders
+    // report a shorter track when the end falls between two frame ticks.
+    // The timeline mixer trims this padded source back to the exact hold.
+    let frames = max(2, (durationMs * 30 + 999) / 1000 + 1)
     for index in 0..<frames {
       while !input.isReadyForMoreMediaData {
         guard writer.status == .writing else { throw writer.error ?? ClipExportError.invalidOutput }
@@ -44,7 +47,7 @@ enum StillClipWriter {
         throw writer.error ?? ClipExportError.invalidOutput
       }
     }
-    writer.endSession(atSourceTime: CMTime(value: durationMs, timescale: 1000))
+    writer.endSession(atSourceTime: CMTime(value: frames, timescale: 30))
     input.markAsFinished()
     await writer.finishWriting()
     guard writer.status == .completed else { throw writer.error ?? ClipExportError.invalidOutput }

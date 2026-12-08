@@ -10,6 +10,9 @@ import kotlinx.coroutines.withContext
 class PlaceVybesVideoEngineModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("PlaceVybesVideoEngine")
+    Function("supportsTimelineAspectRatio") { true }
+    Function("supportsTimelineSpeed") { true }
+    Function("supportsTimelineCaptions") { true }
 
     AsyncFunction("inspectClipAsync") Coroutine { uri: String ->
       mapOf("durationMs" to withContext(Dispatchers.IO) { exporter().inspect(Uri.parse(uri)).toDouble() })
