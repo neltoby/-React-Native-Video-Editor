@@ -115,7 +115,7 @@ function presentStudio(input: StudioInput, source?: EditorSource): Promise<Edite
     const exportClip: TrimExporter = async request => {
       if (current !== actions || exporting || request.sourceUri !== source?.sourceUri) {
         if (exporting) throw new Error('The video is already rendering.');
-        throw new Error('This editor session has closed. Reopen Vibe Studio to continue.');
+        throw new Error('This editor session has closed. Reopen the editor to continue.');
       }
       exporting = true;result = undefined;
       try { result = await input.exportClip(request); return result; } finally { exporting = false; }
@@ -125,10 +125,10 @@ function presentStudio(input: StudioInput, source?: EditorSource): Promise<Edite
       const props = { ...input, ...actions, exportClip };
       const exportTimeline = input.renderTimeline && next ? async (project: StudioMediaTimeline) => {
         if (exporting) throw new Error('The video is already rendering.');
-        if (current !== actions || source !== next) throw new Error('This editor session has closed. Reopen Vibe Studio to continue.');
+        if (current !== actions || source !== next) throw new Error('This editor session has closed. Reopen the editor to continue.');
         if (project.aspect && !input.aspectOptions?.includes(project.aspect)) throw new Error('This video format is not available here.');
         const plan = buildStudioRenderPlan(project, input.maxDurationMs);
-        if (plan.captions?.length && !input.supportsCaptions) throw new Error('Update Vibe Studio to export captions.');
+        if (plan.captions?.length && !input.supportsCaptions) throw new Error('Update the editor to export captions.');
         exporting = true;result = undefined;
         try { result = await input.renderTimeline!(plan);return result; } finally { exporting = false; }
       } : undefined;
