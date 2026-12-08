@@ -332,3 +332,14 @@ to render it on-device. The existing trim button still uses the single-clip
 export path. A composer UI, microphone recording, and matching preview are
 separate from the render API. The Apple integration test decodes the result;
 run the matching Android instrumentation test before enabling this path there.
+# Embedded recording and timeline studio
+
+Expo React Native hosts can use the embedded studio independently of the demo app:
+
+- `@neltoby/react-native-video-editor/studio`: register a presenter, open a capture or editor session, and access the Expo native engine.
+- `@neltoby/react-native-video-editor/studio-ui`: mount the capture, trim, and timeline components for the current session. The host controls navigation and presentation.
+- `@neltoby/react-native-video-editor/studio-media`: pick ordered photo/video assets from the gallery. Import it only when opening the picker.
+
+Install the Expo peer packages with the versions supported by your Expo SDK and rebuild the native app. The existing root and `/editor` entry points are unchanged. Hosts can supply a title, theme, tools, and optional callbacks for shared audio-mode ownership, local posters, and Stitch. Hosts also own what happens to the exported MP4 after the session resolves; the editor does not know about posts, publishing, or application routes.
+
+Run `swift test --jobs 2` for the Apple rendering suite. In an Expo host environment with the runtime peers, Jest and ts-jest installed, run `tsc --noEmit -p tsconfig.studio.json` and `jest --config jest.studio.config.cjs --runInBand` from this checkout for the embedded Studio checks.

@@ -5,7 +5,7 @@
   "main": "./src/embedded/index.ts",
   "react-native": "./src/embedded/index.ts",
   "types": "./src/embedded/index.ts",
-  "files": ["editor.ts", "src/embedded", "src/engine/TimelineSolver.ts", "src/types/timeline.ts", "expo-module.config.json", "native/apple", "native/android", "LICENSE", "README.md"],
+  "files": ["editor.ts", "studio.ts", "studio-ui.ts", "studio-media.ts", "src/embedded", "!**/__tests__", "src/engine/TimelineSolver.ts", "src/types/timeline.ts", "expo-module.config.json", "native/apple", "native/android", "LICENSE", "README.md"],
   "scripts": {
     "android": "react-native run-android",
     "ios": "react-native run-ios",
@@ -84,5 +84,31 @@
   },
   "engines": {
     "node": ">= 22.11.0"
+  },
+  "peerDependencies": {
+    "@expo/vector-icons": ">=15",
+    "expo-av": ">=16",
+    "expo-camera": ">=17",
+    "expo-document-picker": ">=14",
+    "expo-file-system": ">=19",
+    "expo-image": ">=3",
+    "expo-image-picker": ">=17",
+    "expo-linear-gradient": ">=15",
+    "expo-modules-core": ">=3",
+    "react": ">=19",
+    "react-native": ">=0.81",
+    "react-native-safe-area-context": ">=5"
+  },
+  "peerDependenciesMeta": {
+    "@expo/vector-icons": { "optional": true },
+    "expo-av": { "optional": true },
+    "expo-camera": { "optional": true },
+    "expo-document-picker": { "optional": true },
+    "expo-file-system": { "optional": true },
+    "expo-image": { "optional": true },
+    "expo-image-picker": { "optional": true },
+    "expo-linear-gradient": { "optional": true },
+    "expo-modules-core": { "optional": true },
+    "react-native-safe-area-context": { "optional": true }
   }
 }
