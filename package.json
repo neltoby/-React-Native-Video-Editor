@@ -5,82 +5,58 @@
   "main": "./src/embedded/index.ts",
   "react-native": "./src/embedded/index.ts",
   "types": "./src/embedded/index.ts",
-  "files": ["editor.ts", "studio.ts", "studio-ui.ts", "studio-media.ts", "src/embedded", "!**/__tests__", "src/engine/TimelineSolver.ts", "src/types/timeline.ts", "expo-module.config.json", "native/apple", "native/android", "LICENSE", "README.md"],
+  "files": [
+    "editor.ts",
+    "studio.ts",
+    "studio-ui.ts",
+    "studio-media.ts",
+    "src/embedded",
+    "!**/__tests__",
+    "!**/*.test.mjs",
+    "src/engine/TimelineSolver.ts",
+    "src/types/timeline.ts",
+    "expo-module.config.json",
+    "ios/*.swift",
+    "!ios/Tests",
+    "ios/*.podspec",
+    "android/build.gradle",
+    "android/src/main",
+    "LICENSE",
+    "README.md"
+  ],
   "scripts": {
-    "android": "react-native run-android",
-    "ios": "react-native run-ios",
-    "lint": "eslint . --ext .ts,.tsx",
-    "start": "react-native start",
-    "test": "jest",
-    "test:coverage": "jest --coverage --maxWorkers=2",
-    "test:e2e": "detox test",
-    "type-check": "tsc --noEmit"
+    "start": "pnpm --dir example start",
+    "android": "pnpm --dir example android",
+    "ios": "pnpm --dir example ios",
+    "lint": "eslint --no-config-lookup --config eslint.config.mjs App.tsx studio*.ts editor.ts src/embedded",
+    "type-check": "tsc --noEmit -p tsconfig.studio.json",
+    "test": "jest --config jest.studio.config.cjs --runInBand",
+    "test:core": "node scripts/test-core.mjs",
+    "test:package": "node --test scripts/package.test.mjs"
   },
   "devDependencies": {
-    "@react-native-new-app-screen": "0.85.2",
-    "@shopify/react-native-skia": "^2.6.2",
-    "@types/react-native": "^0.72.8",
-    "crypto-js": "^4.2.0",
-    "immer": "^11.1.4",
-    "react": "19.2.3",
-    "react-native": "0.85.2",
-    "react-native-fs": "^2.20.0",
-    "react-native-gesture-handler": "^2.31.1",
-    "react-native-haptic-feedback": "^3.0.0",
-    "react-native-permissions": "^3.10.1",
-    "react-native-reanimated": "4.3.0",
-    "react-native-safe-area-context": "^5.5.2",
-    "react-native-toast-notifications": "^3.0.4",
-    "react-native-video": "^6.19.2",
-    "react-native-worklets": "^0.8.1",
-    "zustand": "^5.0.12",
-    "@sentry/react-native": "^5.30.0",
-    "@babel/core": "^7.25.2",
-    "@babel/preset-env": "^7.25.3",
-    "@babel/runtime": "^7.25.0",
-    "@react-native-community/cli": "20.1.3",
-    "@react-native-community/cli-platform-android": "20.1.3",
-    "@react-native-community/cli-platform-ios": "20.1.3",
-    "@react-native/babel-preset": "0.85.2",
-    "@react-native/eslint-config": "0.85.2",
-    "@react-native/jest-preset": "0.85.2",
-    "@react-native/metro-config": "0.85.2",
-    "@react-native/typescript-config": "0.85.2",
-    "@testing-library/react-native": "^12.4.2",
-    "@types/crypto-js": "^4.2.2",
-    "@types/jest": "^29.5.13",
-    "@types/react": "^19.2.0",
-    "@types/react-native-permissions": "^3.10.1",
-    "@types/react-test-renderer": "^19.1.0",
-    "detox": "^20.13.6",
-    "eslint": "8.19.0",
-    "fast-check": "^3.15.0",
-    "jest": "29.6.3",
-    "prettier": "2.8.8",
-    "react-test-renderer": "19.2.3",
-    "typescript": "5.8.3"
-  },
-  "detox": {
-    "test-runner": "jest",
-    "runner-config": "e2e/config.json",
-    "configurations": {
-      "android.emu.debug": {
-        "binaryPath": "android/app/build/outputs/apk/debug/app-debug.apk",
-        "build": "cd android && ./gradlew assembleDebug assembleAndroidTest -DtestBuildType=debug && cd ..",
-        "type": "android.emulator",
-        "device": {
-          "avdName": "Pixel_4_API_30"
-        }
-      },
-      "ios.sim.debug": {
-        "binaryPath": "ios/build/Build/Products/Debug-iphonesimulator/VideoEditor.app",
-        "build": "xcodebuild -workspace ios/VideoEditor.xcworkspace -scheme VideoEditor -configuration Debug -sdk iphonesimulator -derivedDataPath ios/build",
-        "type": "ios.simulator",
-        "device": {
-          "type": "iPhone 14"
-        }
-      }
-    }
+    "@jest/globals": "29.7.0",
+    "@types/react": "19.1.17",
+    "@types/react-test-renderer": "19.1.0",
+    "@typescript-eslint/parser": "8.46.4",
+    "eslint": "9.39.1",
+    "expo": "54.0.34",
+    "jest": "29.7.0",
+    "react-test-renderer": "19.1.0",
+    "ts-jest": "29.4.12",
+    "typescript": "5.9.3",
+    "@expo/vector-icons": "15.1.1",
+    "expo-av": "16.0.8",
+    "expo-camera": "17.0.10",
+    "expo-document-picker": "14.0.8",
+    "expo-file-system": "19.0.22",
+    "expo-image": "3.0.11",
+    "expo-image-picker": "17.0.11",
+    "expo-linear-gradient": "15.0.8",
+    "expo-modules-core": "3.0.30",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-safe-area-context": "5.6.2"
   },
   "engines": {
     "node": ">= 22.11.0"
@@ -100,15 +76,36 @@
     "react-native-safe-area-context": ">=5"
   },
   "peerDependenciesMeta": {
-    "@expo/vector-icons": { "optional": true },
-    "expo-av": { "optional": true },
-    "expo-camera": { "optional": true },
-    "expo-document-picker": { "optional": true },
-    "expo-file-system": { "optional": true },
-    "expo-image": { "optional": true },
-    "expo-image-picker": { "optional": true },
-    "expo-linear-gradient": { "optional": true },
-    "expo-modules-core": { "optional": true },
-    "react-native-safe-area-context": { "optional": true }
-  }
+    "@expo/vector-icons": {
+      "optional": true
+    },
+    "expo-av": {
+      "optional": true
+    },
+    "expo-camera": {
+      "optional": true
+    },
+    "expo-document-picker": {
+      "optional": true
+    },
+    "expo-file-system": {
+      "optional": true
+    },
+    "expo-image": {
+      "optional": true
+    },
+    "expo-image-picker": {
+      "optional": true
+    },
+    "expo-linear-gradient": {
+      "optional": true
+    },
+    "expo-modules-core": {
+      "optional": true
+    },
+    "react-native-safe-area-context": {
+      "optional": true
+    }
+  },
+  "packageManager": "pnpm@10.0.0"
 }
