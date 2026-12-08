@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Editor Preview",
+    "slug": "editor-preview",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "com.placevybes.editorpreview",
+      "infoPlist": { "NSSpeechRecognitionUsageDescription": "Transcribe audio for video captions." }
+    },
+    "android": { "package": "com.placevybes.editorpreview" },
+    "plugins": ["expo-camera", "expo-image-picker", "expo-av", "expo-dev-client"]
+  }
+}

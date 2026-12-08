@@ -8,5 +8,5 @@
     "esModuleInterop": true,
     "skipLibCheck": true
   },
-  "include": ["studio*.ts", "src/embedded/studio/**/*.ts", "src/embedded/studio/**/*.tsx"]
+  "include": ["App.tsx", "editor.ts", "studio*.ts", "src/embedded/**/*.ts", "src/embedded/**/*.tsx"]
 }

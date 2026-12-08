@@ -2,11 +2,11 @@
   "platforms": ["apple", "android"],
   "apple": {
     "modules": ["PlaceVybesVideoEngineModule"],
-    "podspecPath": "native/apple/PlaceVybesVideoEngine.podspec",
+    "podspecPath": "ios/PlaceVybesVideoEngine.podspec",
     "swiftModuleName": "PlaceVybesVideoEngine"
   },
   "android": {
-    "path": "native/android",
+    "path": "android",
     "modules": ["com.placevybes.videoeditor.PlaceVybesVideoEngineModule"]
   }
 }

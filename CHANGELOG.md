@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Moved the Expo Android and iOS library code to `android/` and `ios/`.
+- Removed the legacy standalone app and replaced it with an isolated Expo
+  preview of the embeddable editor.
+- Replaced app-release CI with tests for the editor library and its package.
+
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
