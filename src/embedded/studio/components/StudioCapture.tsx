@@ -64,12 +64,14 @@ export function StudioCapture({ session, backRequest }: { session: ForkCaptureSe
         onPlaybackStatusUpdate={status => { if (status.isLoaded && (status.didJustFinish || status.positionMillis >= 3000)) setPreviewSource(false); }}
         onError={() => { setPreviewSource(false);capture.fail(new Error('Could not play the selected source video.')); }}
         style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]} /> : null}
+      {session.captureOnly && capture.take && !previewSource ? <Video source={{ uri: capture.take }} shouldPlay isLooping resizeMode={ResizeMode.COVER}
+        style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]} testID="vibe-studio-capture-preview" /> : null}
       <View style={[styles.header, { top: insets.top, left: insets.left + 15, right: insets.right + 15 }]}>
         <StudioControl icon="chevron-back" label={previewSource ? 'Close source preview' : 'Close recording studio'} onPress={() => {
           if (previewSource) setPreviewSource(false);else session.cancel();
         }} disabled={capture.busy} variant="glass" theme={theme} />
         <Text style={[styles.title, { color: theme.text }]}>{session.presentation?.title ?? 'Video Editor'}</Text>
-        <StudioControl icon="chevron-forward" label="Edit recorded video" onPress={() => { void capture.openTake(); }}
+        <StudioControl icon="chevron-forward" label={session.captureOnly ? 'Use recorded video' : 'Edit recorded video'} onPress={() => { void capture.openTake(); }}
           disabled={!capture.take || busy} variant="glass" gradient theme={theme} testID="vibe-studio-capture-next" />
       </View>
       <View pointerEvents="none" style={[styles.captureMeta, { top: insets.top + 53, left: insets.left + 17, right: insets.right + 17 }]}>
@@ -132,7 +134,7 @@ export function StudioCapture({ session, backRequest }: { session: ForkCaptureSe
             disabled={!capture.take || busy} onPress={capture.discard} />
         </View>
         <Text style={[styles.hint, { color: theme.muted }]}>
-          {capture.pending ? 'Opening video…' : capture.take ? 'Take ready to edit' : capture.recording ? 'Recording your take'
+          {capture.pending ? 'Opening video…' : capture.take ? (session.captureOnly ? 'Take ready to use' : 'Take ready to edit') : capture.recording ? 'Recording your take'
             : capture.preparing ? 'Preparing to record…' : capture.cameraStatus === 'ready' ? 'Tap to record'
               : capture.cameraStatus === 'starting' ? 'Starting camera…' : 'Tap for recording options'}
         </Text>

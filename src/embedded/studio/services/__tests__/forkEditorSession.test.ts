@@ -111,3 +111,28 @@ it('settles exactly once even if a stale editor sends another callback', async (
     expect(show).toHaveBeenLastCalledWith(null);
   } finally { clear(); }
 });
+
+it('resolves captureOnly sessions directly with the validated original take without opening the editor', async () => {
+  const show = jest.fn();
+  const clear = registerForkEditorPresenter(show);
+  try {
+    const inspectSource = jest.fn(async () => 4200);
+    const result = presentForkCapture({
+      captureOnly: true,
+      inspectSource,
+      exportClip: async () => { throw new Error('Editor export must not run in captureOnly mode.'); },
+    });
+    const session = show.mock.calls[0][0];
+    expect(session?.stage).toBe('capture');
+    expect(session?.completeCapture).toBeDefined();
+    await session?.completeCapture?.('file:///take.mp4');
+    expect(inspectSource).toHaveBeenCalledWith('file:///take.mp4');
+    await expect(result).resolves.toEqual({
+      uri: 'file:///take.mp4',
+      durationMs: 4200,
+      mimeType: 'video/mp4',
+      size: 0,
+    });
+    expect(show.mock.calls.map(([value]) => value?.stage ?? null)).toEqual(['capture', null]);
+  } finally { clear(); }
+});

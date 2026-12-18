@@ -145,6 +145,10 @@ export function useStudioCapture(session: ForkCaptureSession) {
           if (!session.applyCaptureSpeed) throw new Error('Recording speed is unavailable on this build.');
           source = await session.applyCaptureSpeed(uri, speed, takeLimit * 1000);
         }
+        if (!fromGallery && !stitchSource && session.captureOnly && session.completeCapture) {
+          if (mounted.current) await session.completeCapture(uri);
+          return;
+        }
         if (mounted.current) await session.openSource(source);
       }
     } catch (reason) { fail(reason); }
