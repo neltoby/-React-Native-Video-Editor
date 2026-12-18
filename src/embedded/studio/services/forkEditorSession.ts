@@ -14,6 +14,8 @@ import { prepareStudioVisuals } from './studioVisualIntake';
 
 type StudioInput = {
   maxDurationMs?: number;
+  /** Skip the editor stage and resolve directly with the validated camera take. */
+  captureOnly?: boolean;
   acquireRecordingAudioMode?: () => Promise<() => Promise<void>>;
   readVideoPoster?: (uri: string) => Promise<string | null>;
   presentation?: StudioPresentation;
@@ -39,6 +41,7 @@ type SessionActions = {
   cancel(): void;
   isExporting(): boolean;
   openSource(uri: string): Promise<void>;
+  completeCapture?(uri: string): Promise<void>;
   openGallery?(): Promise<void>;
   restartCapture(): void;
 };
@@ -92,6 +95,14 @@ function presentStudio(input: StudioInput, source?: EditorSource): Promise<Edite
         result = undefined;
         showStage({ sourceUri: uri, durationMs });
       },
+      completeCapture: input.captureOnly && input.inspectSource ? async uri => {
+        if (current !== actions || exporting || !input.inspectSource) return;
+        const attempt = ++revision;
+        const durationMs = await input.inspectSource(uri);
+        if (current !== actions || attempt !== revision) return;
+        const mimeType = uri.toLowerCase().endsWith('.mov') ? 'video/quicktime' : 'video/mp4';
+        settle(() => resolve({ uri, durationMs, mimeType, size: 0 }));
+      } : undefined,
       openGallery: input.renderTimeline && inspectSource && pickVisuals ? async () => {
         if (current !== actions || exporting || source) return;
         const attempt = ++revision;
