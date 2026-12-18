@@ -117,7 +117,7 @@ export function useStudioCapture(session: ForkCaptureSession) {
     const view = camera.current;
     activeCamera.current = view;
     const started = Date.now();
-    setElapsed(0);setRecording(true);
+    setPreparing(false);setElapsed(0);setRecording(true);
     try {
       const result = await withRecordingAudioMode(async () => {
         if (!mounted.current || stopRequested.current) return undefined;
