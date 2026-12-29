@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { acquireRecordingAudioMode, withRecordingAudioMode } from '../services/audioMode';
 import type { ForkCaptureSession } from '../services/forkEditorSession';
@@ -122,7 +122,10 @@ export function useStudioCapture(session: ForkCaptureSession) {
     try {
       const result = await withRecordingAudioMode(async () => {
         if (!mounted.current || stopRequested.current) return undefined;
-        return view?.recordAsync({ maxDuration: Math.max(1, Math.ceil(takeLimit * speed)) });
+        return view?.recordAsync({
+          maxDuration: Math.max(1, Math.ceil(takeLimit * speed)),
+          ...(Platform?.OS === 'ios' ? { codec: 'avc1' as const } : {}),
+        });
       }, session.acquireRecordingAudioMode ?? acquireRecordingAudioMode);
       if (mounted.current && result?.uri) {
         setElapsed(Math.min(takeLimit, (Date.now() - started) / 1000 / speed));setTake(result.uri);

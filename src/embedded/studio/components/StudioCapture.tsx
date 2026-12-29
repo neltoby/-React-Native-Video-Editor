@@ -54,8 +54,8 @@ export function StudioCapture({ session, backRequest }: { session: ForkCaptureSe
     <View style={[styles.screen, { backgroundColor: theme.background }]} testID="vibe-studio-recording">
       {capture.cameraPermission?.granted && capture.cameraStatus !== 'unavailable' ? (
         <CameraView key={capture.cameraAttempt} ref={capture.camera} style={StyleSheet.absoluteFill} mode="video" facing={capture.facing}
-          enableTorch={capture.torch} mute={capture.muted} mirror zoom={capture.zoom} autofocus="on"
-          videoQuality="1080p" videoBitrate={STUDIO_CAPTURE_VIDEO_BITRATE}
+          enableTorch={capture.torch} mute={capture.muted} mirror zoom={capture.zoom} autofocus="off"
+          videoQuality="1080p" videoBitrate={STUDIO_CAPTURE_VIDEO_BITRATE} videoStabilizationMode="auto"
           onCameraReady={capture.onCameraReady} onMountError={capture.onCameraError} />
       ) : null}
       {capture.cameraStatus !== 'ready' ? <View pointerEvents="none" style={styles.permission}>

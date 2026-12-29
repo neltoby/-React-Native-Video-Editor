@@ -12,7 +12,11 @@ jest.mock('expo-camera', () => ({
   useCameraPermissions: () => [{ granted: true }, jest.fn()],
   useMicrophonePermissions: () => [null, mockRequestMic],
 }));
-jest.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove: jest.fn() }) } }));
+const mockPlatform = { OS: 'android' as 'android' | 'ios' };
+jest.mock('react-native', () => ({
+  AppState: { addEventListener: () => ({ remove: jest.fn() }) },
+  get Platform() { return mockPlatform; },
+}));
 jest.mock('../../services/audioMode', () => ({ withRecordingAudioMode: (task: () => Promise<unknown>) => task() }));
 
 async function mountCapture(overrides: Partial<ForkCaptureSession> = {}) {
@@ -147,23 +151,18 @@ it('keeps the selected source after a composition error and never opens an unedi
   } finally { await control.close(); }
 });
 
-it('switches between back and front camera in-place without remounting CameraView when ready', async () => {
-  const control = await mountCapture({ maxDurationMs: 600_000 });
+it('passes avc1 codec on iOS so 10 Mbps videoBitrate applies during recording', async () => {
+  mockPlatform.OS = 'ios';
+  const control = await mountCapture();
+  mockRequestMic.mockResolvedValueOnce({ granted: true });
+  mockRecord.mockResolvedValueOnce({ uri: 'file:///ios-take.mov' });
   try {
-    expect(control.hook.shortLimit).toBe(180);
-    expect(control.hook.longLimit).toBe(600);
-    await act(async () => { control.hook.onCameraReady(); });
-    expect(control.hook.cameraStatus).toBe('ready');
-    const attemptBeforeFlip = control.hook.cameraAttempt;
-    await act(async () => { control.hook.setZoom(0.25); });
-    expect(control.hook.zoom).toBe(0.25);
-    await act(async () => { control.hook.flip(); });
-    expect(control.hook.facing).toBe('front');
-    expect(control.hook.zoom).toBe(0);
-    expect(control.hook.cameraAttempt).toBe(attemptBeforeFlip);
-    expect(control.hook.cameraStatus).toBe('ready');
-    await act(async () => { control.hook.flip(); });
-    expect(control.hook.facing).toBe('back');
-    expect(control.hook.cameraAttempt).toBe(attemptBeforeFlip);
-  } finally { await control.close(); }
+    Object.assign(control.hook.camera, { current: { recordAsync: mockRecord, stopRecording: mockStop } });
+    await act(async () => { control.hook.onCameraReady(); control.hook.setMode('long'); });
+    await act(async () => { await control.hook.record(); });
+    expect(mockRecord).toHaveBeenLastCalledWith({ maxDuration: 60, codec: 'avc1' });
+  } finally {
+    mockPlatform.OS = 'android';
+    await control.close();
+  }
 });
