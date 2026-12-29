@@ -43,7 +43,7 @@ public struct MediaTimeline: Decodable, Sendable {
   }
 
   func validate() throws {
-    guard version == 1, (1...32).contains(visuals.count), sounds.count <= 8, (1...300_000).contains(durationMs) else {
+    guard version == 1, (1...32).contains(visuals.count), sounds.count <= 8, (1...600_000).contains(durationMs) else {
       throw ClipExportError.invalidRange
     }
     var total: Int64 = 0

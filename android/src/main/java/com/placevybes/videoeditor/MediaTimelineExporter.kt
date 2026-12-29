@@ -51,7 +51,7 @@ internal class MediaTimelineExporter(private val context: Context) {
     }
     val visuals = plan.getJSONArray("visuals")
     val audio = plan.getJSONArray("sounds")
-    require(plan.getInt("version") == 1 && duration in 1L..300_000L && visuals.length() in 1..32 && audio.length() <= 8) {
+    require(plan.getInt("version") == 1 && duration in 1L..600_000L && visuals.length() in 1..32 && audio.length() <= 8) {
       "The video timeline is invalid."
     }
     val primary = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO))

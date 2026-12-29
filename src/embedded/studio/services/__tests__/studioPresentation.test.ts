@@ -15,11 +15,11 @@ describe('composable studio', () => {
     expect(getStudioCaptureTools()).toEqual(['flip', 'torch', 'timer', 'speed', 'microphone', 'grid', 'remix']);
     expect(getStudioCaptureTools({ captureTools: [] })).toEqual([]);
     expect(getStudioCaptureTools({ captureTools: ['grid', 'flip', 'grid'] })).toEqual(['grid', 'flip']);
-    expect([null, 0, -1, Infinity, 90].map(seconds => getStudioRecordingLimit(seconds))).toEqual([45, 45, 45, 45, 45]);
-    expect(getStudioRecordingLimit(undefined, 'long')).toBe(180);
+    expect([null, 0, -1, Infinity, 240].map(seconds => getStudioRecordingLimit(seconds))).toEqual([180, 180, 180, 180, 180]);
+    expect(getStudioRecordingLimit(undefined, 'long')).toBe(600);
     expect(getStudioRecordingLimit(60, 'long')).toBe(60);
     expect(getStudioRecordingLimit(25, 'short')).toBe(25);
-    expect(formatStudioTime(180_000)).toBe('3:00.0');
+    expect(formatStudioTime(600_000)).toBe('10:00.0');
   });
   it('scrubs right-to-left without leaving the trim and only lays out nearby ruler ticks', () => {
     expect(scrubStudioPosition(1000, -52, 0, 5000)).toBe(2000);

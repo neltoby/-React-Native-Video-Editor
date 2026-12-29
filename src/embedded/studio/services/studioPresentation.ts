@@ -69,7 +69,7 @@ export function resolveStudioTheme(
 }
 
 export function getStudioRecordingLimit(seconds?: number | null, mode: StudioCaptureMode = 'short'): number {
-  const preset = mode === 'long' ? 180 : 45;
+  const preset = mode === 'long' ? 600 : 180;
   return typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, preset) : preset;
 }
 

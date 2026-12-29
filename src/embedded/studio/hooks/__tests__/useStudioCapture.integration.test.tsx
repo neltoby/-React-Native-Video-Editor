@@ -76,7 +76,7 @@ it('opens the encoded Stitch instead of the unmodified source or reply', async (
   try {
     await act(async () => { await control.hook.selectStitchSource(); });
     await act(async () => { await control.hook.openTake(true); });
-    expect(composeStitch).toHaveBeenCalledWith('file:///intro.mp4', 'file:///reply.mp4', { sourceMaxSeconds: 3, creatorMaxSeconds: 42 });
+    expect(composeStitch).toHaveBeenCalledWith('file:///intro.mp4', 'file:///reply.mp4', { sourceMaxSeconds: 3, creatorMaxSeconds: 57 });
     expect(control.session.openSource).toHaveBeenCalledWith('file:///combined.mp4');
     expect(openGallery).not.toHaveBeenCalled();
   } finally { await control.close(); }
@@ -94,6 +94,24 @@ it('opens the mixed gallery from normal capture without requiring a video', asyn
   } finally { await control.close(); }
 });
 
+it('switches between back and front camera in-place without remounting CameraView when ready', async () => {
+  const control = await mountCapture({ maxDurationMs: 600_000 });
+  try {
+    expect(control.hook.shortLimit).toBe(180);
+    expect(control.hook.longLimit).toBe(600);
+    await act(async () => { control.hook.onCameraReady(); });
+    expect(control.hook.cameraStatus).toBe('ready');
+    const attemptBeforeFlip = control.hook.cameraAttempt;
+    await act(async () => { control.hook.flip(); });
+    expect(control.hook.facing).toBe('front');
+    expect(control.hook.cameraAttempt).toBe(attemptBeforeFlip);
+    expect(control.hook.cameraStatus).toBe('ready');
+    await act(async () => { control.hook.flip(); });
+    expect(control.hook.facing).toBe('back');
+    expect(control.hook.cameraAttempt).toBe(attemptBeforeFlip);
+  } finally { await control.close(); }
+});
+
 it('hands off the actual speed-adjusted file and caps recording to the output duration budget', async () => {
   const applyCaptureSpeed = jest.fn<NonNullable<ForkCaptureSession['applyCaptureSpeed']>>().mockResolvedValue('file:///slow.mp4');
   const control = await mountCapture({ applyCaptureSpeed });
@@ -103,9 +121,9 @@ it('hands off the actual speed-adjusted file and caps recording to the output du
     Object.assign(control.hook.camera, { current: { recordAsync: mockRecord, stopRecording: mockStop } });
     await act(async () => { control.hook.onCameraReady();control.hook.setSpeed(0.5); });
     await act(async () => { await control.hook.record(); });
-    expect(mockRecord).toHaveBeenLastCalledWith({ maxDuration: 23 });
+    expect(mockRecord).toHaveBeenLastCalledWith({ maxDuration: 30 });
     await act(async () => { await control.hook.openTake(); });
-    expect(applyCaptureSpeed).toHaveBeenCalledWith('file:///take.mov', 0.5, 45_000);
+    expect(applyCaptureSpeed).toHaveBeenCalledWith('file:///take.mov', 0.5, 60_000);
     expect(control.session.openSource).toHaveBeenCalledWith('file:///slow.mp4');
   } finally { await control.close(); }
 });
@@ -123,5 +141,23 @@ it('keeps the selected source after a composition error and never opens an unedi
     expect(control.hook.stitchSource).toBe('file:///intro.mp4');
     expect(control.hook.error).toBe('Could not combine the selected videos.');
     expect(control.hook.busy).toBe(false);
+  } finally { await control.close(); }
+});
+
+it('switches between back and front camera in-place without remounting CameraView when ready', async () => {
+  const control = await mountCapture({ maxDurationMs: 600_000 });
+  try {
+    expect(control.hook.shortLimit).toBe(180);
+    expect(control.hook.longLimit).toBe(600);
+    await act(async () => { control.hook.onCameraReady(); });
+    expect(control.hook.cameraStatus).toBe('ready');
+    const attemptBeforeFlip = control.hook.cameraAttempt;
+    await act(async () => { control.hook.flip(); });
+    expect(control.hook.facing).toBe('front');
+    expect(control.hook.cameraAttempt).toBe(attemptBeforeFlip);
+    expect(control.hook.cameraStatus).toBe('ready');
+    await act(async () => { control.hook.flip(); });
+    expect(control.hook.facing).toBe('back');
+    expect(control.hook.cameraAttempt).toBe(attemptBeforeFlip);
   } finally { await control.close(); }
 });

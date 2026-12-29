@@ -113,7 +113,7 @@ it('settles exactly once even if a stale editor sends another callback', async (
 });
 
 it('resolves captureOnly sessions directly with the validated original take without opening the editor', async () => {
-  const show = jest.fn();
+  const show = jest.fn<(session: ForkStudioSession | null) => void>();
   const clear = registerForkEditorPresenter(show);
   try {
     const inspectSource = jest.fn(async () => 4200);

@@ -19,7 +19,7 @@ export type StudioRenderPlan = {
 
 export const STUDIO_VISUAL_LIMIT = 32;
 export const STUDIO_SOUND_LIMIT = 8;
-export const STUDIO_MAX_DURATION_MS = 300_000;
+export const STUDIO_MAX_DURATION_MS = 600_000;
 
 export function studioTimelineDuration(visuals: readonly StudioVisual[]): number {
   return visuals.reduce((sum, clip) => sum + clip.range.endMs - clip.range.startMs, 0);

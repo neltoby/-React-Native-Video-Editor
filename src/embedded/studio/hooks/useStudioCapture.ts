@@ -174,7 +174,16 @@ export function useStudioCapture(session: ForkCaptureSession) {
     setMode: (next: StudioCaptureMode) => { if (!locked.current && !take) setMode(next); },
     limit: takeLimit, shortLimit, longLimit, pending, take, error, fail, record, stop, openTake,
     stitchSource, selectStitchSource, clearStitch: () => setStitchSource(undefined), speed, setSpeed,
-    flip: () => { setFacing(value => value === 'back' ? 'front' : 'back');setTorch(false);retryCamera(); },
+    flip: () => {
+      setError(undefined);
+      setTorch(false);
+      setFacing(value => value === 'back' ? 'front' : 'back');
+      if (cameraFailed) {
+        setReady(false);
+        setCameraFailed(false);
+        setCameraAttempt(value => value + 1);
+      }
+    },
     toggleTorch: () => setTorch(value => !value),
     toggleMic: () => setMuted(value => !value),
     setGrid,
