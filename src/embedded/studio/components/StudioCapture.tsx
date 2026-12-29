@@ -12,6 +12,13 @@ import { StudioCaptureOptions, type StudioCaptureOption } from './StudioCaptureO
 import { StudioCountdown } from './StudioCountdown';
 import { getStudioStitchBudget } from '../services/studioCapturePolicy';
 
+const STUDIO_CAPTURE_VIDEO_BITRATE = 10_000_000;
+const STUDIO_ZOOM_PRESETS = [
+  { label: '1×', value: 0 },
+  { label: '1.5×', value: 0.12 },
+  { label: '2×', value: 0.25 },
+] as const;
+
 export function StudioCapture({ session, backRequest }: { session: ForkCaptureSession; backRequest: number }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -47,7 +54,8 @@ export function StudioCapture({ session, backRequest }: { session: ForkCaptureSe
     <View style={[styles.screen, { backgroundColor: theme.background }]} testID="vibe-studio-recording">
       {capture.cameraPermission?.granted && capture.cameraStatus !== 'unavailable' ? (
         <CameraView key={capture.cameraAttempt} ref={capture.camera} style={StyleSheet.absoluteFill} mode="video" facing={capture.facing}
-          enableTorch={capture.torch} mute={capture.muted} videoQuality="1080p"
+          enableTorch={capture.torch} mute={capture.muted} mirror zoom={capture.zoom} autofocus="on"
+          videoQuality="1080p" videoBitrate={STUDIO_CAPTURE_VIDEO_BITRATE}
           onCameraReady={capture.onCameraReady} onMountError={capture.onCameraError} />
       ) : null}
       {capture.cameraStatus !== 'ready' ? <View pointerEvents="none" style={styles.permission}>
@@ -96,6 +104,25 @@ export function StudioCapture({ session, backRequest }: { session: ForkCaptureSe
       {capture.countdown > 0 ? <StudioCountdown seconds={capture.countdown} theme={theme} /> : null}
       <View pointerEvents="box-none" style={[styles.footer, { bottom: insets.bottom + 16, left: insets.left + 16, right: insets.right + 16 }]}>
         {capture.error ? <Text accessibilityRole="alert" style={[styles.status, { color: theme.danger }]}>{capture.error}</Text> : null}
+        {capture.cameraStatus === 'ready' && !capture.take ? (
+          <View style={styles.zoomRow} accessibilityLabel="Camera zoom">
+            {STUDIO_ZOOM_PRESETS.map(preset => {
+              const active = Math.abs(capture.zoom - preset.value) < 0.01;
+              return (
+                <Pressable
+                  key={preset.label}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  disabled={capture.pending || capture.preparing}
+                  onPress={() => capture.setZoom(preset.value)}
+                  style={[styles.zoomChip, active && { backgroundColor: theme.accent, borderColor: theme.text }]}
+                >
+                  <Text style={[styles.zoomText, { color: theme.text }]}>{preset.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
         <View style={styles.modes} accessibilityLabel="Recording length">
           {(['short', 'long'] as const).map(mode => {
             const selected = capture.mode === mode;
@@ -161,6 +188,9 @@ const styles = StyleSheet.create({
   footer: { position: 'absolute', gap: 8 },
   actions: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   modes: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  zoomRow: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  zoomChip: { minWidth: 38, height: 28, paddingHorizontal: 8, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#111217A3', borderWidth: 1, borderColor: 'transparent' },
+  zoomText: { fontSize: 11, fontWeight: '700' },
   mode: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#111217A3', borderWidth: 1, borderColor: 'transparent' },
   modeText: { fontSize: 11, fontWeight: '800' },
   modeLimit: { fontSize: 10, fontWeight: '700' },

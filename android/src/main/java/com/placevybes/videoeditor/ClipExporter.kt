@@ -10,10 +10,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import java.io.File
 import java.util.UUID
 import kotlin.coroutines.resume
@@ -83,7 +85,16 @@ internal class ClipExporter(private val context: Context) {
   }
 
   private suspend fun render(scratch: File, start: (Transformer, String) -> Unit): Unit = suspendCancellableCoroutine { continuation ->
+    val encoderFactory = DefaultEncoderFactory.Builder(context)
+      .setRequestedVideoEncoderSettings(
+        VideoEncoderSettings.Builder()
+          .setBitrate(10_000_000)
+          .build(),
+      )
+      .setEnableFallback(true)
+      .build()
     val transformer = Transformer.Builder(context)
+      .setEncoderFactory(encoderFactory)
       .setVideoMimeType(MimeTypes.VIDEO_H264)
       .setAudioMimeType(MimeTypes.AUDIO_AAC)
       .addListener(object : Transformer.Listener {

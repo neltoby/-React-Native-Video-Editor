@@ -45,7 +45,7 @@ class MediaTimelineExporterTest {
         retriever.setDataSource(context, rendered)
         assertTrue(abs(result.durationMs - 2000) <= 100)
         assertEquals("yes", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
-        assertEquals("720", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH))
+        assertEquals("1080", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH))
         val frame = retriever.getFrameAtTime(500_000, MediaMetadataRetriever.OPTION_CLOSEST)
         assertNotNull(frame)
         frame?.recycle()

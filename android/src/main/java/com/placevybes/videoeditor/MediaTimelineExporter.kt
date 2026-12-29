@@ -20,9 +20,12 @@ import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.Presentation
+import androidx.media3.effect.Brightness
 import androidx.media3.effect.CanvasOverlay
+import androidx.media3.effect.Contrast
+import androidx.media3.effect.HslAdjustment
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -43,12 +46,13 @@ internal class MediaTimelineExporter(private val context: Context) {
     val plan = JSONObject(encoded)
     val duration = time(plan, "durationMs")
     val (width, height) = when (plan.optString("aspect", "9:16")) {
-      "9:16" -> 720 to 1280
-      "4:5" -> 720 to 900
-      "1:1" -> 720 to 720
-      "16:9" -> 1280 to 720
+      "9:16" -> 1080 to 1920
+      "4:5" -> 1080 to 1350
+      "1:1" -> 1080 to 1080
+      "16:9" -> 1920 to 1080
       else -> error("Choose a supported video aspect ratio.")
     }
+    val enhance = plan.optBoolean("enhance", true)
     val visuals = plan.getJSONArray("visuals")
     val audio = plan.getJSONArray("sounds")
     require(plan.getInt("version") == 1 && duration in 1L..600_000L && visuals.length() in 1..32 && audio.length() <= 8) {
@@ -75,8 +79,16 @@ internal class MediaTimelineExporter(private val context: Context) {
         }
         else -> error("Use a video or photo on the visual track.")
       }
+      val videoEffects = buildList {
+        add(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT))
+        if (enhance) {
+          add(Brightness(0.03f))
+          add(Contrast(0.08f))
+          add(HslAdjustment.Builder().adjustSaturation(8f).build())
+        }
+      }
       val builder = EditedMediaItem.Builder(item).setFrameRate(30).setRemoveAudio(removeAudio)
-        .setEffects(Effects(volume(gain(clip, "originalGain")), listOf(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT))))
+        .setEffects(Effects(volume(gain(clip, "originalGain")), videoEffects))
       if (speed != 1.0) builder.setSpeed(object : SpeedProvider {
         override fun getSpeed(timeUs: Long): Float = speed.toFloat()
         override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET

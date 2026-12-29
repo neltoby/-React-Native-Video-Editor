@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage
 import Foundation
 import QuartzCore
 import CoreText
@@ -31,13 +32,14 @@ public struct MediaTimeline: Decodable, Sendable {
     let endMs: Int64
   }
   public let captions: [Caption]?
+  public let enhance: Bool?
 
   func outputSize() throws -> CGSize {
     switch aspect ?? "9:16" {
-    case "9:16": return CGSize(width: 720, height: 1280)
-    case "4:5": return CGSize(width: 720, height: 900)
-    case "1:1": return CGSize(width: 720, height: 720)
-    case "16:9": return CGSize(width: 1280, height: 720)
+    case "9:16": return CGSize(width: 1080, height: 1920)
+    case "4:5": return CGSize(width: 1080, height: 1350)
+    case "1:1": return CGSize(width: 1080, height: 1080)
+    case "16:9": return CGSize(width: 1920, height: 1080)
     default: throw ClipExportError.invalidRange
     }
   }
@@ -107,10 +109,45 @@ public enum MediaTimelineExporter {
           session.supportedFileTypes.contains(.mp4) else { throw ClipExportError.unavailable }
     if let captions = timeline.captions, !captions.isEmpty {
       videoComposition.animationTool = captionTool(captions, canvas: canvas, durationMs: timeline.durationMs)
+      session.videoComposition = videoComposition
+    } else if (timeline.enhance ?? true), timeline.visuals.count == 1, timeline.visuals[0].kind == .video {
+      session.videoComposition = enhancedSingleVideoComposition(for: composition, canvas: canvas)
+    } else {
+      session.videoComposition = videoComposition
     }
-    session.videoComposition = videoComposition
     session.audioMix = audioMix
     return try await ClipExporter.finish(session: session, to: destination)
+  }
+
+  private static func enhancedSingleVideoComposition(for composition: AVAsset, canvas: CGSize) -> AVVideoComposition {
+    let videoComp = AVMutableVideoComposition(asset: composition) { request in
+      let source = request.sourceImage.clampedToExtent()
+      let sourceSize = request.sourceImage.extent.size
+      let scale = min(canvas.width / max(sourceSize.width, 1), canvas.height / max(sourceSize.height, 1))
+      let dx = (canvas.width - sourceSize.width * scale) / 2
+      let dy = (canvas.height - sourceSize.height * scale) / 2
+      let fitted = source
+        .transformed(by: CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: dx / max(scale, 0.001), y: dy / max(scale, 0.001)))
+        .cropped(to: CGRect(origin: .zero, size: canvas))
+      var output = fitted
+      if let colorControls = CIFilter(name: "CIColorControls") {
+        colorControls.setValue(output, forKey: kCIInputImageKey)
+        colorControls.setValue(0.025, forKey: kCIInputBrightnessKey)
+        colorControls.setValue(1.06, forKey: kCIInputContrastKey)
+        colorControls.setValue(1.08, forKey: kCIInputSaturationKey)
+        if let result = colorControls.outputImage { output = result }
+      }
+      if let sharpen = CIFilter(name: "CIUnsharpMask") {
+        sharpen.setValue(output, forKey: kCIInputImageKey)
+        sharpen.setValue(1.2, forKey: kCIInputRadiusKey)
+        sharpen.setValue(0.22, forKey: kCIInputIntensityKey)
+        if let result = sharpen.outputImage { output = result }
+      }
+      request.finish(with: output.cropped(to: CGRect(origin: .zero, size: canvas)), context: nil)
+    }
+    videoComp.renderSize = canvas
+    videoComp.frameDuration = CMTime(value: 1, timescale: 30)
+    return videoComp
   }
 
   /// Build a playable edit from local assets without writing any preview MP4.

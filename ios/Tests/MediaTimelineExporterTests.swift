@@ -27,8 +27,8 @@ final class MediaTimelineExporterTests: XCTestCase {
     generator.requestedTimeToleranceAfter = .zero
     let first = try await generator.image(at: CMTime(value: 15, timescale: 30)).image
     let second = try await generator.image(at: CMTime(value: 45, timescale: 30)).image
-    XCTAssertEqual(first.width, 720)
-    XCTAssertEqual(first.height, 1280)
+    XCTAssertEqual(first.width, 1080)
+    XCTAssertEqual(first.height, 1920)
     XCTAssertNotEqual(first.dataProvider?.data, second.dataProvider?.data)
     XCTAssertEqual(try Data(contentsOf: video), sourceBefore)
     XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), ["finished.mp4"])
@@ -179,7 +179,7 @@ final class MediaTimelineExporterTests: XCTestCase {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: folder) }
-    for (index, frame) in [("1:1", 720, 720), ("4:5", 720, 900), ("16:9", 1280, 720)].enumerated() {
+    for (index, frame) in [("1:1", 1080, 1080), ("4:5", 1080, 1350), ("16:9", 1920, 1080)].enumerated() {
       let url = folder.appendingPathComponent("\(index).mp4")
       let result = try await MediaTimelineExporter.export(makeTimeline(aspect: frame.0), to: url)
       let generator = AVAssetImageGenerator(asset: AVURLAsset(url: result.url))

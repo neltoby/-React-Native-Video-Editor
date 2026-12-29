@@ -23,6 +23,7 @@ export function useStudioCapture(session: ForkCaptureSession) {
   const [facing, setFacing] = useState<'back' | 'front'>('back');
   const [torch, setTorch] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [zoom, setZoom] = useState(0);
   const [grid, setGrid] = useState<'off' | 'thirds' | 'crosshair'>('off');
   const [mode, setMode] = useState<StudioCaptureMode>('short');
   const [timer, setTimer] = useState(0);
@@ -169,7 +170,7 @@ export function useStudioCapture(session: ForkCaptureSession) {
   return {
     camera, cameraPermission, requestCamera, cameraStatus, cameraAttempt, retryCamera,
     onCameraReady: () => { setReady(true);setCameraFailed(false); },
-    onCameraError: () => setCameraFailed(true), facing, torch, muted, grid, timer,
+    onCameraError: () => setCameraFailed(true), facing, torch, muted, zoom, grid, timer,
     countdown, recording, preparing, busy, elapsed, mode,
     setMode: (next: StudioCaptureMode) => { if (!locked.current && !take) setMode(next); },
     limit: takeLimit, shortLimit, longLimit, pending, take, error, fail, record, stop, openTake,
@@ -177,6 +178,7 @@ export function useStudioCapture(session: ForkCaptureSession) {
     flip: () => {
       setError(undefined);
       setTorch(false);
+      setZoom(0);
       setFacing(value => value === 'back' ? 'front' : 'back');
       if (cameraFailed) {
         setReady(false);
@@ -184,6 +186,7 @@ export function useStudioCapture(session: ForkCaptureSession) {
         setCameraAttempt(value => value + 1);
       }
     },
+    setZoom: (next: number) => setZoom(Math.max(0, Math.min(1, next))),
     toggleTorch: () => setTorch(value => !value),
     toggleMic: () => setMuted(value => !value),
     setGrid,

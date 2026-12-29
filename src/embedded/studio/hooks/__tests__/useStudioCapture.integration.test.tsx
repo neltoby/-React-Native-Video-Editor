@@ -102,8 +102,11 @@ it('switches between back and front camera in-place without remounting CameraVie
     await act(async () => { control.hook.onCameraReady(); });
     expect(control.hook.cameraStatus).toBe('ready');
     const attemptBeforeFlip = control.hook.cameraAttempt;
+    await act(async () => { control.hook.setZoom(0.25); });
+    expect(control.hook.zoom).toBe(0.25);
     await act(async () => { control.hook.flip(); });
     expect(control.hook.facing).toBe('front');
+    expect(control.hook.zoom).toBe(0);
     expect(control.hook.cameraAttempt).toBe(attemptBeforeFlip);
     expect(control.hook.cameraStatus).toBe('ready');
     await act(async () => { control.hook.flip(); });
@@ -152,8 +155,11 @@ it('switches between back and front camera in-place without remounting CameraVie
     await act(async () => { control.hook.onCameraReady(); });
     expect(control.hook.cameraStatus).toBe('ready');
     const attemptBeforeFlip = control.hook.cameraAttempt;
+    await act(async () => { control.hook.setZoom(0.25); });
+    expect(control.hook.zoom).toBe(0.25);
     await act(async () => { control.hook.flip(); });
     expect(control.hook.facing).toBe('front');
+    expect(control.hook.zoom).toBe(0);
     expect(control.hook.cameraAttempt).toBe(attemptBeforeFlip);
     expect(control.hook.cameraStatus).toBe('ready');
     await act(async () => { control.hook.flip(); });
