@@ -5,23 +5,23 @@ import { ResizeMode, Video } from 'expo-av';
 import type { useStudioPlayback } from '../hooks/useStudioPlayback';
 import type { StudioTheme } from '../services/studioPresentation';
 
-export function StudioClipPreview({ uri, playback, theme, onPlay, disabled, label = 'Video clip' }: {
-  uri: string; playback: ReturnType<typeof useStudioPlayback>; theme: StudioTheme; label?: string; onPlay?: () => void; disabled?: boolean;
+export function StudioClipPreview({ uri, playback, theme, onPlay, disabled, muted = false, hidePlayOverlay = false, label = 'Video clip' }: {
+  uri: string; playback: ReturnType<typeof useStudioPlayback>; theme: StudioTheme; label?: string; onPlay?: () => void; disabled?: boolean; muted?: boolean; hidePlayOverlay?: boolean;
 }) {
   const source = useMemo(() => ({ uri }), [uri]);
   return (
     <View style={styles.preview}>
       {playback.failed ? <Text style={{ color: theme.danger, padding: 16 }} accessibilityRole="alert">Preview unavailable for this clip.</Text> : (
         <>
-          <Video ref={playback.player} source={source} resizeMode={ResizeMode.CONTAIN} isMuted={false} volume={1.0}
+          <Video ref={playback.player} source={source} resizeMode={ResizeMode.CONTAIN} isMuted={muted} volume={muted ? 0 : 1.0}
             onError={() => playback.setFailed(true)} onLoad={playback.onLoad} onPlaybackStatusUpdate={playback.onStatus}
             progressUpdateIntervalMillis={100} style={styles.video} />
           <View pointerEvents="box-none" style={styles.overlay}>
             <Text style={[styles.tag, { color: theme.text }]} numberOfLines={1}>{label}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={playback.playing ? 'Pause preview' : 'Play preview'}
+            {hidePlayOverlay ? null : <Pressable accessibilityRole="button" accessibilityLabel={playback.playing ? 'Pause preview' : 'Play preview'}
               disabled={disabled || (!playback.ready && !onPlay)} onPress={onPlay ?? (() => { void playback.toggle(); })} style={styles.play}>
               <Ionicons name={playback.playing ? 'pause' : 'play'} size={18} color={theme.text} />
-            </Pressable>
+            </Pressable>}
           </View>
         </>
       )}

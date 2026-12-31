@@ -47,20 +47,78 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
   const previewHeight = Math.min(302, Math.max(182, height * 0.34));
   const frameWidth = Math.min(width - insets.left - insets.right - 28, previewHeight * horizontal / vertical);
   const busy = timeline.status !== 'idle' || timeline.recording;
+  const statusBusy = timeline.status !== 'idle';
   const photosOnly = timeline.project.visuals.every(clip => clip.kind === 'image');
   const silentSlideshow = photosOnly && !timeline.project.sounds.length;
   const slideshow = useStudioPhotoPreview(silentSlideshow && !busy && !captionSheet, timeline.durationMs, setPosition);
   const auditionIndex = selected?.lane === 'visuals' ? selected.index : 0;
-  const audition = silentSlideshow ? locateStudioVisual(timeline.project.visuals, position) : timeline.project.visuals[auditionIndex];
+  const activeRecordingVisual = timeline.recording
+    ? (locateStudioVisual(timeline.project.visuals, position) ?? timeline.project.visuals[0])
+    : undefined;
+  const activeRecordingIndex = activeRecordingVisual
+    ? Math.max(0, timeline.project.visuals.indexOf(activeRecordingVisual))
+    : 0;
+  const audition = silentSlideshow
+    ? locateStudioVisual(timeline.project.visuals, position)
+    : timeline.recording
+      ? activeRecordingVisual
+      : timeline.project.visuals[auditionIndex];
   const auditionDuration = timeline.preview?.durationMs ?? timeline.durationMs;
-  const uri = (silentSlideshow ? undefined : timeline.preview?.uri) ?? audition?.uri;
-  const range = timeline.preview ? { startMs: 0, endMs: auditionDuration } : audition?.range ?? emptyRange;
-  const playbackOffset = timeline.preview ? 0 : studioVisualStart(timeline.project.visuals, auditionIndex);
+  const uri = timeline.recording
+    ? audition?.uri
+    : ((silentSlideshow ? undefined : timeline.preview?.uri) ?? audition?.uri);
+  const range = !timeline.recording && timeline.preview
+    ? { startMs: 0, endMs: auditionDuration }
+    : audition?.range ?? emptyRange;
+  const playbackOffset = !timeline.recording && timeline.preview
+    ? 0
+    : studioVisualStart(timeline.project.visuals, timeline.recording ? activeRecordingIndex : auditionIndex);
   const rangeStart = range.startMs;
   const rangeEnd = range.endMs;
+  const voiceoverOriginRef = useRef(0);
+  const voiceoverAutoStopRef = useRef(false);
+  const toggleVoiceoverRef = useRef(timeline.toggleVoiceover);
+  toggleVoiceoverRef.current = timeline.toggleVoiceover;
+  const voiceoverStartMs = activeRecordingVisual
+    ? Math.max(
+      activeRecordingVisual.range.startMs,
+      Math.min(
+        activeRecordingVisual.range.endMs,
+        activeRecordingVisual.range.startMs + Math.max(0, position - playbackOffset),
+      ),
+    )
+    : rangeStart;
   const onPlaybackPosition = useCallback((value: number) => {
     if (!transportDragging.current) setPosition(studioPlaybackPosition(value, { startMs: rangeStart, endMs: rangeEnd }, playbackOffset));
   }, [rangeStart, rangeEnd, playbackOffset]);
+  useEffect(() => {
+    if (!timeline.recording) return;
+    const origin = voiceoverOriginRef.current;
+    const startedAt = Date.now();
+    const duration = timeline.durationMs;
+    const timer = setInterval(() => {
+      const next = Math.min(duration, origin + (Date.now() - startedAt));
+      setPosition(next);
+      if (next >= duration && !voiceoverAutoStopRef.current) {
+        voiceoverAutoStopRef.current = true;
+        clearInterval(timer);
+        void toggleVoiceoverRef.current(duration);
+      }
+    }, 50);
+    return () => clearInterval(timer);
+  }, [timeline.recording, timeline.durationMs]);
+  const handleToggleVoiceover = () => {
+    if (timeline.recording) {
+      voiceoverAutoStopRef.current = true;
+      void timeline.toggleVoiceover(position);
+      return;
+    }
+    const startPos = position >= timeline.durationMs - 150 ? 0 : position;
+    voiceoverOriginRef.current = startPos;
+    voiceoverAutoStopRef.current = false;
+    setPosition(startPos);
+    void timeline.toggleVoiceover(startPos);
+  };
   const aspectOptions = session.aspectOptions;
   const bounds = selected && timeline.boundsFor(selected.lane, selected.index);
   const captions = timeline.project.captions ?? [];
@@ -178,12 +236,16 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
           setDirectFailed(direct.plan); setDirect(undefined);
         }} /> : uri && !silentSlideshow && (timeline.preview || audition?.kind === 'video')
         ? <MediaPreview key={uri} uri={uri} startMs={rangeStart} endMs={rangeEnd} theme={theme}
-          label={timeline.preview ? 'Full mix' : audition?.name}
+          label={timeline.recording ? 'Recording voiceover' : timeline.preview ? 'Full mix' : audition?.name}
           onPosition={onPlaybackPosition}
-          onPlay={!timeline.preview && (needsFullMix || directPlan)
+          onPlay={!timeline.recording && !timeline.preview && (needsFullMix || directPlan)
             ? () => { void playFullEdit(); } : undefined}
-          suspended={busy}
-          seekRequest={seekRequest?.uri === uri ? seekRequest : undefined} />
+          muted={timeline.recording}
+          voiceoverRolling={timeline.recording}
+          voiceoverStartMs={voiceoverStartMs}
+          hidePlayOverlay={timeline.recording}
+          suspended={statusBusy}
+          seekRequest={!timeline.recording && seekRequest?.uri === uri ? seekRequest : undefined} />
         : uri ? <View style={styles.photo}>
           <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="contain" />
           <View style={styles.photoPlay}><StudioControl icon={slideshow.playing ? 'pause' : 'play'}
@@ -204,7 +266,7 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
     </View> : null}
     {!captionSheet && timeline.error ? <Text accessibilityRole="alert" style={[styles.previewError, { color: theme.danger }]}>{timeline.error}</Text> : null}
     {timeline.recording ? <View style={styles.voiceoverMeter}><StudioVoiceoverWaveform
-      theme={theme} subscribe={timeline.subscribeVoiceoverMeter} /></View> : null}
+      theme={theme} subscribe={timeline.subscribeVoiceoverMeter} positionMs={position} durationMs={timeline.durationMs} /></View> : null}
     <ScrollView contentContainerStyle={styles.body} scrollEnabled={!resizing}>
       <View style={styles.transport}>
         <Text style={[styles.digits, { color: theme.muted }]}>{formatStudioTime(Math.min(position, timeline.durationMs))}</Text>
@@ -283,7 +345,7 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
           selected={!timeline.project.captionsHidden && captions.length > 0} onPress={() => openCaptions()} />
         <StudioControl icon="musical-note-outline" label="Add sound" theme={theme} variant="tile" disabled={busy} onPress={addSound} />
         <StudioControl icon={timeline.recording ? 'stop' : 'mic-outline'} label={timeline.recording ? 'Use voice recording' : 'Record voiceover'}
-          theme={theme} variant="tile" selected={timeline.recording} disabled={timeline.status !== 'idle'} onPress={() => { void timeline.toggleVoiceover(position); }} />
+          theme={theme} variant="tile" selected={timeline.recording} disabled={timeline.status !== 'idle'} onPress={handleToggleVoiceover} />
         <StudioControl icon="refresh-outline" label="Start over" theme={theme} variant="tile" disabled={busy} onPress={restart} />
         {session.presentation?.editorSlots?.tools?.({ theme, disabled: busy, sourceUri: session.sourceUri })}
       </View>
@@ -311,30 +373,54 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
   </View>;
 }
 
-const MediaPreview = memo(function MediaPreview({ uri, startMs, endMs, theme, label, seekRequest, onPosition, onPlay, suspended }: {
+const MediaPreview = memo(function MediaPreview({
+  uri, startMs, endMs, theme, label, seekRequest, onPosition, onPlay, suspended,
+  muted = false, voiceoverRolling = false, voiceoverStartMs = startMs, hidePlayOverlay = false,
+}: {
   uri: string; startMs: number; endMs: number; theme: StudioTheme; label?: string;
   seekRequest?: { time: number; play?: boolean }; onPlay?: () => void;
   suspended?: boolean;
+  muted?: boolean;
+  voiceoverRolling?: boolean;
+  voiceoverStartMs?: number;
+  hidePlayOverlay?: boolean;
   onPosition: (sourceMs: number) => void;
 }) {
   const range: TrimRange = { startMs, endMs };
   const playback = useStudioPlayback(range);
   const commands = useRef({ seek: playback.seek, play: playback.playFrom, player: playback.player });
   const applied = useRef<typeof seekRequest>(undefined);
+  const wasVoiceoverRolling = useRef(false);
+  const latestVoiceoverStart = useRef(voiceoverStartMs);
+  latestVoiceoverStart.current = voiceoverStartMs;
   commands.current = { seek: playback.seek, play: playback.playFrom, player: playback.player };
   useEffect(() => {
     if (suspended) void commands.current.player.current?.pauseAsync().catch(() => {});
   }, [suspended]);
   useEffect(() => {
-    if (!suspended && seekRequest && playback.ready && seekRequest !== applied.current) {
+    if (voiceoverRolling && playback.ready && !suspended) {
+      if (!wasVoiceoverRolling.current) {
+        wasVoiceoverRolling.current = true;
+        void commands.current.play(latestVoiceoverStart.current);
+      }
+      return;
+    }
+    if (!voiceoverRolling && wasVoiceoverRolling.current) {
+      wasVoiceoverRolling.current = false;
+      void commands.current.player.current?.pauseAsync().catch(() => {});
+    }
+  }, [voiceoverRolling, playback.ready, suspended]);
+  useEffect(() => {
+    if (!suspended && !voiceoverRolling && seekRequest && playback.ready && seekRequest !== applied.current) {
       applied.current = seekRequest;
       void (seekRequest.play ? commands.current.play(seekRequest.time) : commands.current.seek(seekRequest.time));
     }
-  }, [seekRequest, playback.ready, suspended]);
+  }, [seekRequest, playback.ready, suspended, voiceoverRolling]);
   useEffect(() => {
-    if (playback.playing || playback.positionMs === endMs) onPosition(playback.positionMs);
-  }, [endMs, onPosition, playback.playing, playback.positionMs]);
-  return <StudioClipPreview uri={uri} theme={theme} playback={playback} label={label} onPlay={onPlay} disabled={suspended} />;
+    if (!voiceoverRolling && (playback.playing || playback.positionMs === endMs)) onPosition(playback.positionMs);
+  }, [endMs, onPosition, playback.playing, playback.positionMs, voiceoverRolling]);
+  return <StudioClipPreview uri={uri} theme={theme} playback={playback} label={label} onPlay={onPlay}
+    disabled={suspended} muted={muted} hidePlayOverlay={hidePlayOverlay} />;
 });
 
 const styles = StyleSheet.create({

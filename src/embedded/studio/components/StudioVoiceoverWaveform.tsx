@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { StudioTheme } from '../services/studioPresentation';
+import { formatStudioTime, type StudioTheme } from '../services/studioPresentation';
 import { appendVoiceoverMeterSample, VOICEOVER_WAVEFORM_BARS } from '../services/voiceoverMeter';
 
 type SubscribeMeter = (listener: (level: number) => void) => () => void;
@@ -8,10 +8,13 @@ const silence = Array.from({ length: VOICEOVER_WAVEFORM_BARS }, () => 0);
 
 /** Meter updates stay inside this row; they never re-render the preview or media strips. */
 export const StudioVoiceoverWaveform = memo(function StudioVoiceoverWaveform({
-  subscribe, theme,
-}: { subscribe: SubscribeMeter; theme: StudioTheme }) {
+  subscribe, theme, positionMs, durationMs,
+}: { subscribe: SubscribeMeter; theme: StudioTheme; positionMs?: number; durationMs?: number }) {
   const [samples, setSamples] = useState<readonly number[]>(silence);
   useEffect(() => subscribe(level => setSamples(previous => appendVoiceoverMeterSample(previous, level))), [subscribe]);
+  const label = positionMs != null && durationMs != null && durationMs > 0
+    ? `Recording · ${formatStudioTime(Math.min(positionMs, durationMs))} / ${formatStudioTime(durationMs)}`
+    : 'Recording voiceover';
 
   return <View testID="studio-voiceover-waveform" style={[styles.row, { backgroundColor: theme.surface }]}>
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.wave}>
@@ -19,7 +22,7 @@ export const StudioVoiceoverWaveform = memo(function StudioVoiceoverWaveform({
         height: 2 + level * 26, backgroundColor: theme.danger,
       }]} />)}
     </View>
-    <Text accessibilityLiveRegion="polite" style={[styles.label, { color: theme.text }]}>Recording voiceover</Text>
+    <Text accessibilityLiveRegion="polite" style={[styles.label, { color: theme.text }]}>{label}</Text>
   </View>;
 });
 

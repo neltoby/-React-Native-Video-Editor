@@ -13,6 +13,13 @@ class PlaceVybesVideoEngineModule : Module() {
     Function("supportsTimelineAspectRatio") { true }
     Function("supportsTimelineSpeed") { true }
     Function("supportsTimelineCaptions") { true }
+    Function("supportsDirectTimelinePreview") { true }
+    Function("supportsPhotoAudioPreview") { true }
+    View(StudioTimelinePlayerView::class) {
+      Events("onProgress", "onFailure")
+      Prop("plan") { view: StudioTimelinePlayerView, plan: String -> view.prepare(plan) }
+      Prop("transport") { view: StudioTimelinePlayerView, transport: String -> view.setTransport(transport) }
+    }
 
     AsyncFunction("inspectClipAsync") Coroutine { uri: String ->
       mapOf("durationMs" to withContext(Dispatchers.IO) { exporter().inspect(Uri.parse(uri)).toDouble() })
