@@ -121,8 +121,11 @@ class StudioTimelinePlayerView(context: Context, appContext: AppContext) : ExpoV
       }
 
       override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
-        player?.clearVideoSurface()
-        surface?.release()
+        val existingSurface = surface
+        if (existingSurface != null) {
+          runCatching { player?.clearVideoSurface(existingSurface) }
+          existingSurface.release()
+        }
         surface = null
         surfaceWidth = 0
         surfaceHeight = 0
@@ -228,8 +231,10 @@ class StudioTimelinePlayerView(context: Context, appContext: AppContext) : ExpoV
     stopProgressTicker()
     player?.let { activePlayer ->
       activePlayer.removeListener(playerListener)
-      activePlayer.clearVideoSurface()
-      activePlayer.release()
+      surface?.let { activeSurface ->
+        runCatching { activePlayer.clearVideoSurface(activeSurface) }
+      }
+      runCatching { activePlayer.release() }
     }
     player = null
     isReady = false

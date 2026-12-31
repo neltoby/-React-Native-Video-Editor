@@ -99,16 +99,17 @@ internal class MediaTimelineExporter(private val context: Context) {
       val outputLength = ((range.endMs - range.startMs) / speed).toLong()
       require(outputLength in 1..(duration - position)) { "The edited video exceeds its timeline duration." }
       val requestedGain = gain(clip, "originalGain")
-      val (item, removeAudio) = when (clip.getString("kind")) {
+      val (item, removeAudio, sourceDurationMs) = when (clip.getString("kind")) {
         "image" -> {
           require(range.startMs == 0L) { "Image holds must start at zero." }
-          MediaItem.Builder().setUri(uri).setImageDurationMs(range.endMs).build() to false
+          Triple(MediaItem.Builder().setUri(uri).setImageDurationMs(range.endMs).build(), false, range.endMs)
         }
         "video" -> {
-          val safeRange = range.clampWithin(clips.inspect(uri))
+          val inspectedDurationMs = clips.inspect(uri)
+          val safeRange = range.clampWithin(inspectedDurationMs)
           val hasSourceAudio = requestedGain > 0f && clips.hasAudioTrack(uri)
           if (hasSourceAudio) primaryHasAudio = true
-          clipped(uri, safeRange) to !hasSourceAudio
+          Triple(clipped(uri, safeRange), !hasSourceAudio, inspectedDurationMs)
         }
         else -> error("Use a video or photo on the visual track.")
       }
@@ -121,7 +122,10 @@ internal class MediaTimelineExporter(private val context: Context) {
         }
       }
       val audioEffects = if (removeAudio) emptyList() else volume(requestedGain)
-      val builder = EditedMediaItem.Builder(item).setFrameRate(30).setRemoveAudio(removeAudio)
+      val builder = EditedMediaItem.Builder(item)
+        .setDurationUs(sourceDurationMs * 1000L)
+        .setFrameRate(30)
+        .setRemoveAudio(removeAudio)
         .setEffects(Effects(audioEffects, videoEffects))
       if (speed != 1.0) builder.setSpeed(object : SpeedProvider {
         override fun getSpeed(timeUs: Long): Float = speed.toFloat()
@@ -149,11 +153,17 @@ internal class MediaTimelineExporter(private val context: Context) {
       require(start in 0 until duration && range.endMs - range.startMs <= duration - start) { "Audio extends past the visual track." }
       if (volume == 0f) continue
       val uri = localUri(clip)
-      val safeRange = range.clampWithin(audioDuration(uri))
+      val sourceAudioDurationMs = audioDuration(uri)
+      val safeRange = range.clampWithin(sourceAudioDurationMs)
       val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
       if (start > 0) sequence.addGap(start * 1000)
-      sequence.addItem(EditedMediaItem.Builder(clipped(uri, safeRange)).setRemoveVideo(true)
-        .setEffects(Effects(volume(volume), emptyList())).build())
+      sequence.addItem(
+        EditedMediaItem.Builder(clipped(uri, safeRange))
+          .setDurationUs(sourceAudioDurationMs * 1000L)
+          .setRemoveVideo(true)
+          .setEffects(Effects(volume(volume), emptyList()))
+          .build(),
+      )
       sequences.add(sequence.build())
     }
     val composition = Composition.Builder(sequences).setTransmuxAudio(false).setTransmuxVideo(false)
