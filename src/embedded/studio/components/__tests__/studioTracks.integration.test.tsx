@@ -100,3 +100,24 @@ it('displays live recording progress relative to total video duration in the voi
   expect(root.root.findByType('span').props.children).toBe('Recording · 0:18.5 / 0:15.0');
   await act(async () => root.unmount());
 });
+
+it('renders a live growing voiceover bar past the video track and keeps saved longer voiceovers full width', async () => {
+  let root!: ReactTestRenderer;
+  const project: StudioMediaTimeline = {
+    visuals: [{ uri: 'file:///short.mp4', kind: 'video', name: 'Short clip', durationMs: 3000, range: { startMs: 0, endMs: 3000 } }],
+    sounds: [{ uri: 'file:///voice.m4a', kind: 'voiceover', name: 'Voiceover', durationMs: 6000, atMs: 0, range: { startMs: 0, endMs: 6000 } }],
+  };
+  await act(async () => {
+    root = TestRenderer.create(<StudioMediaLanes project={project} duration={6000} position={4500}
+      theme={theme} selected={undefined} liveVoiceover={{ startMs: 0, durationMs: 4500 }}
+      onSelect={jest.fn()} onAdjust={jest.fn()} onResizeState={jest.fn()} onScrub={jest.fn()} />);
+  });
+  await act(async () => {
+    root.root.findAllByType('div').find(node => node.props.onLayout)?.props.onLayout({ nativeEvent: { layout: { width: 360 } } });
+  });
+  const liveBar = root.root.findAllByType('div').find(node => node.props.testID === 'studio-live-voiceover-segment');
+  expect(liveBar).toBeDefined();
+  const voiceoverButton = root.root.findAllByType('button').find(node => node.props.accessibilityLabel === 'Voiceover, 6.0 seconds');
+  expect(voiceoverButton).toBeDefined();
+  await act(async () => root.unmount());
+});

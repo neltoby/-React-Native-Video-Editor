@@ -33,6 +33,6 @@ export const StudioDirectPreview = memo(function StudioDirectPreview({
 });
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#000000' },
   control: { position: 'absolute', bottom: 12, alignSelf: 'center' },
 });

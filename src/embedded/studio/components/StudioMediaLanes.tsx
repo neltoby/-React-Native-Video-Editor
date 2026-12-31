@@ -21,6 +21,7 @@ type Props = {
   disabled?: boolean;
   readVideoPoster?: (uri: string) => Promise<string | null>;
   onCaption?: (index?: number) => void;
+  liveVoiceover?: { startMs: number; durationMs: number };
 };
 const edges = ['start', 'end'] as const;
 
@@ -55,7 +56,7 @@ function MediaGrip({ edge, label, extent, disabled, adjust, onResizeState }: {
   );
 }
 
-export function StudioMediaLanes({ project, duration, position, theme, selected, onSelect, onAdjust, onScrub, onResizeState, onCaption, readVideoPoster, disabled = false }: Props) {
+export function StudioMediaLanes({ project, duration, position, theme, selected, onSelect, onAdjust, onScrub, onResizeState, onCaption, readVideoPoster, disabled = false, liveVoiceover }: Props) {
   const cache = useStudioPosterCache(readVideoPoster);
   const [width, setWidth] = useState(0);
   const [dragPosition, setDragPosition] = useState<number>();
@@ -141,6 +142,22 @@ export function StudioMediaLanes({ project, duration, position, theme, selected,
                 adjust={amount => onAdjust(selection, edge, amount)} />) : null}
             </View>;
           })}
+          {row.title === 'Voiceover' && liveVoiceover ? (() => {
+            const left = offset(liveVoiceover.startMs);
+            const extent = Math.max(12, liveVoiceover.durationMs / STUDIO_MS_PER_POINT);
+            if (left + extent < -24 || left > width + 24) return null;
+            return <View testID="studio-live-voiceover-segment" pointerEvents="none" style={[styles.segment, {
+              left,
+              top: 3,
+              width: extent,
+              backgroundColor: '#7A2347',
+              borderColor: theme.danger,
+            }]}>
+              <View style={styles.clip}>
+                <Text numberOfLines={1} style={[styles.label, { color: theme.text }]}>Recording…</Text>
+              </View>
+            </View>;
+          })() : null}
         </View>
       </View>;
     })}

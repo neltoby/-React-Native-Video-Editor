@@ -80,6 +80,21 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
   const toggleVoiceoverRef = useRef(timeline.toggleVoiceover);
   toggleVoiceoverRef.current = timeline.toggleVoiceover;
   const [voiceoverElapsedMs, setVoiceoverElapsedMs] = useState(0);
+  const soundExtentMs = useMemo(
+    () => timeline.project.sounds.reduce(
+      (furthest, clip) => Math.max(furthest, clip.atMs + Math.max(0, clip.range.endMs - clip.range.startMs)),
+      0,
+    ),
+    [timeline.project.sounds],
+  );
+  const liveVoiceoverEndMs = timeline.recording ? voiceoverOriginRef.current + voiceoverElapsedMs : 0;
+  const timelineExtentMs = Math.min(
+    timeline.maxDurationMs,
+    Math.max(timeline.durationMs, soundExtentMs, liveVoiceoverEndMs),
+  );
+  const beyondVideoTrack = timeline.recording
+    ? liveVoiceoverEndMs > timeline.durationMs
+    : position > timeline.durationMs;
   const voiceoverStartMs = activeRecordingVisual
     ? Math.max(
       activeRecordingVisual.range.startMs,
@@ -99,27 +114,27 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
     }
     const origin = voiceoverOriginRef.current;
     const startedAt = Date.now();
-    const videoDuration = timeline.durationMs;
     const maxDuration = timeline.maxDurationMs;
     const timer = setInterval(() => {
       const elapsed = Math.max(0, Date.now() - startedAt);
+      const nextPos = Math.min(maxDuration, origin + elapsed);
       setVoiceoverElapsedMs(elapsed);
-      setPosition(Math.min(videoDuration, origin + elapsed));
-      if (origin + elapsed >= maxDuration && !voiceoverAutoStopRef.current) {
+      setPosition(nextPos);
+      if (nextPos >= maxDuration && !voiceoverAutoStopRef.current) {
         voiceoverAutoStopRef.current = true;
         clearInterval(timer);
-        void toggleVoiceoverRef.current(Math.min(videoDuration, maxDuration));
+        void toggleVoiceoverRef.current(nextPos);
       }
     }, 50);
     return () => clearInterval(timer);
-  }, [timeline.recording, timeline.durationMs, timeline.maxDurationMs]);
+  }, [timeline.recording, timeline.maxDurationMs]);
   const handleToggleVoiceover = () => {
     if (timeline.recording) {
       voiceoverAutoStopRef.current = true;
       void timeline.toggleVoiceover(position);
       return;
     }
-    const startPos = position >= timeline.durationMs - 150 ? 0 : position;
+    const startPos = position >= timelineExtentMs - 150 && timeline.project.sounds.length === 0 ? 0 : position;
     voiceoverOriginRef.current = startPos;
     voiceoverAutoStopRef.current = false;
     setVoiceoverElapsedMs(0);
@@ -165,8 +180,13 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
 
   function scrubTo(value: number) {
     slideshow.pause();
-    const next = Math.min(value, timeline.durationMs);
+    const next = Math.max(0, Math.min(value, timelineExtentMs));
     setPosition(next);
+    if (next > timeline.durationMs) {
+      if (directActive) sendDirect(direct.plan, false, timeline.durationMs);
+      requestSeek(undefined);
+      return;
+    }
     if (directActive) { sendDirect(direct.plan, false, next); return; }
     if (timeline.preview) {
       requestSeek({ uri: timeline.preview.uri, time: next });
@@ -235,7 +255,8 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
         <Text accessibilityLiveRegion="polite" style={{ color: theme.text, textAlign: 'center', paddingHorizontal: 8 }}>
           {timeline.status === 'complete' ? 'Export complete' : timeline.status === 'exporting' ? 'Exporting video…' : 'Rendering preview…'}
         </Text>
-      </View> : directActive && !silentSlideshow ? <StudioDirectPreview plan={direct.plan} transport={direct.transport}
+      </View> : beyondVideoTrack ? <View testID="studio-empty-video-preview" style={styles.emptyPreview} />
+      : directActive && !silentSlideshow ? <StudioDirectPreview plan={direct.plan} transport={direct.transport}
         playing={directPlaying} theme={theme} onPosition={onDirectPosition}
         photoUri={photosOnly ? locateStudioVisual(timeline.project.visuals, position)?.uri : undefined}
         onToggle={() => sendDirect(direct.plan, !directPlaying, directPlaying ? undefined : studioPreviewStart(position, timeline.durationMs))}
@@ -276,30 +297,30 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
       theme={theme} subscribe={timeline.subscribeVoiceoverMeter} positionMs={voiceoverOriginRef.current + voiceoverElapsedMs} durationMs={timeline.durationMs} /></View> : null}
     <ScrollView contentContainerStyle={styles.body} scrollEnabled={!resizing}>
       <View style={styles.transport}>
-        <Text style={[styles.digits, { color: theme.muted }]}>{formatStudioTime(Math.min(position, timeline.durationMs))}</Text>
+        <Text style={[styles.digits, { color: theme.muted }]}>{formatStudioTime(Math.min(position, timelineExtentMs))}</Text>
         <View accessible accessibilityRole="adjustable" accessibilityLabel="Timeline playhead"
-          accessibilityValue={{ min: 0, max: timeline.durationMs, now: Math.round(Math.min(position, timeline.durationMs)) }}
+          accessibilityValue={{ min: 0, max: timelineExtentMs, now: Math.round(Math.min(position, timelineExtentMs)) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={event => scrubTo(Math.max(0, position + (event.nativeEvent.actionName === 'increment' ? 1000 : -1000)))}
           onLayout={event => { transportWidth.current = Math.max(1, event.nativeEvent.layout.width); }}
           onStartShouldSetResponder={() => !busy}
           onResponderGrant={event => {
             transportDragging.current = true;
-            transportTarget.current = Math.max(0, Math.min(timeline.durationMs, event.nativeEvent.locationX / transportWidth.current * timeline.durationMs));
+            transportTarget.current = Math.max(0, Math.min(timelineExtentMs, event.nativeEvent.locationX / transportWidth.current * timelineExtentMs));
             setPosition(transportTarget.current);
           }}
           onResponderMove={event => {
-            transportTarget.current = Math.max(0, Math.min(timeline.durationMs, event.nativeEvent.locationX / transportWidth.current * timeline.durationMs));
+            transportTarget.current = Math.max(0, Math.min(timelineExtentMs, event.nativeEvent.locationX / transportWidth.current * timelineExtentMs));
             setPosition(transportTarget.current);
           }}
           onResponderRelease={() => { transportDragging.current = false; scrubTo(transportTarget.current); }}
           onResponderTerminate={() => { transportDragging.current = false; }} style={styles.scrubber}>
           <View pointerEvents="none" style={[styles.scrubRail, { backgroundColor: theme.surface }]}>
-            <View style={[styles.scrubRail, { backgroundColor: theme.accent, width: `${Math.min(1, position / Math.max(1, timeline.durationMs)) * 100}%` }]} />
+            <View style={[styles.scrubRail, { backgroundColor: theme.accent, width: `${Math.min(1, position / Math.max(1, timelineExtentMs)) * 100}%` }]} />
           </View>
         </View>
-        <Text accessibilityLabel={`${formatStudioTime(timeline.durationMs)} of ${formatStudioTime(timeline.maxDurationMs, 0)} maximum`}
-          style={[styles.digits, { color: theme.muted }]}>{formatStudioTime(timeline.durationMs)}</Text>
+        <Text accessibilityLabel={`${formatStudioTime(timelineExtentMs)} of ${formatStudioTime(timeline.maxDurationMs, 0)} maximum`}
+          style={[styles.digits, { color: theme.muted }]}>{formatStudioTime(timelineExtentMs)}</Text>
         <StudioControl icon="play-circle-outline" label="Play the full edit preview" theme={theme}
           disabled={busy} onPress={() => { void playFullEdit(); }} />
         <Pressable testID="studio-aspect-ratio" accessibilityRole="button" accessibilityLabel={`Aspect ratio: ${aspect}`}
@@ -319,7 +340,8 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
           {timeline.project.visuals.length} {timeline.project.visuals.length === 1 ? 'clip' : 'clips'}
         </Text>
       </View>
-      <StudioMediaLanes readVideoPoster={session.readVideoPoster} project={timeline.project} duration={timeline.durationMs} position={position} selected={selected} theme={theme}
+      <StudioMediaLanes readVideoPoster={session.readVideoPoster} project={timeline.project} duration={timelineExtentMs} position={position} selected={selected} theme={theme}
+        liveVoiceover={timeline.recording ? { startMs: voiceoverOriginRef.current, durationMs: voiceoverElapsedMs } : undefined}
         onScrub={scrubTo} onResizeState={setResizing} disabled={busy} onCaption={session.supportsCaptions ? openCaptions : undefined}
         onAdjust={(item, edge, amount) => timeline.adjust(item.lane, item.index, edge, amount)}
         onSelect={item => {
@@ -435,6 +457,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingBottom: 9 },
   title: { flex: 1, textAlign: 'center', fontWeight: '800', fontSize: 17 },
   preview: { marginHorizontal: 14, borderRadius: 15, overflow: 'hidden', backgroundColor: '#0B0C11', alignItems: 'center', justifyContent: 'center' },
+  emptyPreview: { flex: 1, backgroundColor: '#000000' },
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10 },
   photo: { width: '100%', height: '100%' },
   photoPlay: { position: 'absolute', bottom: 12, alignSelf: 'center' },
