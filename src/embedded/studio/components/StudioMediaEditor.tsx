@@ -262,6 +262,7 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
       : directActive && !silentSlideshow ? <StudioDirectPreview plan={direct.plan} transport={direct.transport}
         playing={directPlaying} theme={theme} onPosition={onDirectPosition}
         photoUri={photosOnly ? locateStudioVisual(timeline.project.visuals, position)?.uri : undefined}
+        showBlack={position > timeline.durationMs}
         onToggle={() => sendDirect(direct.plan, !directPlaying, directPlaying ? undefined : studioPreviewStart(position, timelineExtentMs))}
         onFailure={() => {
           setDirectFailed(direct.plan); setDirect(undefined);

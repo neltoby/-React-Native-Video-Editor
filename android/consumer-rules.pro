@@ -1,4 +1,6 @@
 -keep class com.placevybes.videoeditor.** { *; }
--keep class androidx.media3.** { *; }
--keep interface androidx.media3.** { *; }
+-keep class androidx.media3.effect.** { *; }
+-keep class androidx.media3.transformer.** { *; }
+-keep class androidx.media3.exoplayer.mediacodec.** { *; }
+-keep class androidx.media3.exoplayer.image.** { *; }
 -dontwarn androidx.media3.**

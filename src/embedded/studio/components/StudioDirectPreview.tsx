@@ -14,9 +14,9 @@ type NativePlayerProps = ViewProps & {
 let playerView: ComponentType<NativePlayerProps> | undefined;
 
 export const StudioDirectPreview = memo(function StudioDirectPreview({
-  plan, transport, playing, theme, onPosition, onToggle, onFailure, photoUri,
+  plan, transport, playing, theme, onPosition, onToggle, onFailure, photoUri, showBlack = false,
 }: {
-  plan: string; transport: StudioPreviewTransport; playing: boolean; theme: StudioTheme; photoUri?: string;
+  plan: string; transport: StudioPreviewTransport; playing: boolean; theme: StudioTheme; photoUri?: string; showBlack?: boolean;
   onPosition: (position: number, playing: boolean) => void; onToggle: () => void; onFailure: () => void;
 }) {
   const Player = playerView ??= requireNativeViewManager<NativePlayerProps>('PlaceVybesVideoEngine', 'StudioTimelinePlayerView');
@@ -24,9 +24,10 @@ export const StudioDirectPreview = memo(function StudioDirectPreview({
   return <View style={styles.container}>
     <Player testID="studio-direct-preview" plan={plan} transport={command} style={StyleSheet.absoluteFill}
       onProgress={({ nativeEvent }) => onPosition(nativeEvent.positionMs, nativeEvent.playing)} onFailure={onFailure} />
-    {photoUri ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    {photoUri && !showBlack ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} resizeMode="contain" />
     </View> : null}
+    {showBlack ? <View testID="studio-direct-preview-black" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.blackCover]} /> : null}
     <View style={styles.control}><StudioControl icon={playing ? 'pause' : 'play'} label={playing ? 'Pause preview' : 'Play preview'}
       theme={theme} variant="glass" onPress={onToggle} /></View>
   </View>;
@@ -34,5 +35,6 @@ export const StudioDirectPreview = memo(function StudioDirectPreview({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000000' },
+  blackCover: { backgroundColor: '#000000' },
   control: { position: 'absolute', bottom: 12, alignSelf: 'center' },
 });

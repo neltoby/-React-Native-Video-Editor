@@ -19,6 +19,7 @@ import java.io.FileOutputStream
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
@@ -142,6 +143,7 @@ internal class MediaTimelineExporter(private val context: Context) {
     if (tailMs > 0L) {
       val blackItem = MediaItem.Builder()
         .setUri(Uri.fromFile(blackFrameFile()))
+        .setMimeType(MimeTypes.IMAGE_PNG)
         .setImageDurationMs(tailMs)
         .build()
       val blackEdited = EditedMediaItem.Builder(blackItem)
@@ -213,9 +215,9 @@ internal class MediaTimelineExporter(private val context: Context) {
   private fun blackFrameFile(): File {
     val directory = File(context.cacheDir, "placevybes-video-editor")
     if (!directory.isDirectory) directory.mkdirs()
-    val file = File(directory, "black-frame-16x16.png")
+    val file = File(directory, "black-frame-128x128.png")
     if (!file.isFile || file.length() == 0L) {
-      val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+      val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
       bitmap.eraseColor(Color.BLACK)
       try {
         FileOutputStream(file).use { out ->

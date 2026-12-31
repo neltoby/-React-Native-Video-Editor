@@ -42,6 +42,13 @@ it('sends Play straight to the native preview view and reads back its playhead',
   expect(JSON.parse(native.props.transport)).toEqual({ id: 1, playing: true, positionMs: 12000 });
   native.props.onProgress({ nativeEvent: { positionMs: 12500, playing: true } });
   expect(onPosition).toHaveBeenCalledWith(12500, true);
+  expect(root.root.findAllByType('div').filter(node => node.props.testID === 'studio-direct-preview-black')).toHaveLength(0);
+  await act(async () => {
+    root.update(<StudioDirectPreview plan='{"version":1}' theme={theme}
+      transport={{ id: 1, playing: true, positionMs: 12000 }} playing showBlack
+      onPosition={onPosition} onToggle={jest.fn()} onFailure={jest.fn()} />);
+  });
+  expect(root.root.findAllByType('div').filter(node => node.props.testID === 'studio-direct-preview-black')).toHaveLength(1);
   await act(async () => root.unmount());
 });
 
