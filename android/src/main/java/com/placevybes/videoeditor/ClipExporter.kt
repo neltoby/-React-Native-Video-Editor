@@ -5,6 +5,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -27,6 +28,8 @@ import kotlinx.coroutines.withContext
 
 internal data class ExportedClip(val uri: String, val size: Long, val durationMs: Long)
 
+private const val VIDEO_EDITOR_LOG_TAG = "PlaceVybesVideoEngine"
+
 @OptIn(UnstableApi::class)
 internal class ClipExporter(private val context: Context) {
   fun inspect(source: Uri): Long {
@@ -45,20 +48,40 @@ internal class ClipExporter(private val context: Context) {
     }
   }
 
-  suspend fun export(source: Uri, range: ClipRange): ExportedClip {
-    withContext(Dispatchers.IO) { range.requireWithin(inspect(source)) }
-    val item = MediaItem.Builder().setUri(source).setClippingConfiguration(
-      MediaItem.ClippingConfiguration.Builder()
-        .setStartPositionMs(range.startMs).setEndPositionMs(range.endMs).build(),
-    ).build()
-    val edited = EditedMediaItem.Builder(item).build()
-    return exportToNewFile { transformer, outputPath -> transformer.start(edited, outputPath) }
+  fun hasAudioTrack(source: Uri): Boolean {
+    val retriever = MediaMetadataRetriever()
+    return try {
+      retriever.setDataSource(context, source)
+      retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+    } catch (_: Throwable) {
+      false
+    } finally {
+      retriever.release()
+    }
   }
 
-  suspend fun exportComposition(composition: Composition): ExportedClip =
-    exportToNewFile { transformer, outputPath -> transformer.start(composition, outputPath) }
+  suspend fun export(source: Uri, range: ClipRange): ExportedClip {
+    val safeRange = withContext(Dispatchers.IO) { range.clampWithin(inspect(source)) }
+    val item = MediaItem.Builder().setUri(source).setClippingConfiguration(
+      MediaItem.ClippingConfiguration.Builder()
+        .setStartPositionMs(safeRange.startMs).setEndPositionMs(safeRange.endMs).build(),
+    ).build()
+    val edited = EditedMediaItem.Builder(item).build()
+    return try {
+      exportToNewFile(requestedBitrate = 10_000_000) { transformer, outputPath -> transformer.start(edited, outputPath) }
+    } catch (error: ExportException) {
+      Log.w(VIDEO_EDITOR_LOG_TAG, "High-bitrate trim export failed (${error.errorCodeName}); retrying with default encoder settings", error)
+      exportToNewFile(requestedBitrate = null) { transformer, outputPath -> transformer.start(edited, outputPath) }
+    }
+  }
 
-  private suspend fun exportToNewFile(start: (Transformer, String) -> Unit): ExportedClip {
+  suspend fun exportComposition(composition: Composition, requestedBitrate: Int? = 10_000_000): ExportedClip =
+    exportToNewFile(requestedBitrate) { transformer, outputPath -> transformer.start(composition, outputPath) }
+
+  private suspend fun exportToNewFile(
+    requestedBitrate: Int?,
+    start: (Transformer, String) -> Unit,
+  ): ExportedClip {
     val directory = File(context.cacheDir, "placevybes-video-editor")
     val id = UUID.randomUUID().toString()
     val scratch = File(directory, "$id.part.mp4")
@@ -67,7 +90,7 @@ internal class ClipExporter(private val context: Context) {
     try {
       withContext(Dispatchers.IO) { check(directory.isDirectory || directory.mkdirs()) { "Could not prepare video storage." } }
       // No MP4 edit-list optimization: removed frames must not be in output.
-      withContext(Dispatchers.Main.immediate) { render(scratch, start) }
+      withContext(Dispatchers.Main.immediate) { render(scratch, requestedBitrate, start) }
       val clip = withContext(Dispatchers.IO) {
         val durationMs = inspect(Uri.fromFile(scratch))
         val size = scratch.length()
@@ -84,17 +107,22 @@ internal class ClipExporter(private val context: Context) {
     }
   }
 
-  private suspend fun render(scratch: File, start: (Transformer, String) -> Unit): Unit = suspendCancellableCoroutine { continuation ->
-    val encoderFactory = DefaultEncoderFactory.Builder(context)
-      .setRequestedVideoEncoderSettings(
+  private suspend fun render(
+    scratch: File,
+    requestedBitrate: Int?,
+    start: (Transformer, String) -> Unit,
+  ): Unit = suspendCancellableCoroutine { continuation ->
+    val encoderFactoryBuilder = DefaultEncoderFactory.Builder(context)
+      .setEnableFallback(true)
+    if (requestedBitrate != null) {
+      encoderFactoryBuilder.setRequestedVideoEncoderSettings(
         VideoEncoderSettings.Builder()
-          .setBitrate(10_000_000)
+          .setBitrate(requestedBitrate)
           .build(),
       )
-      .setEnableFallback(true)
-      .build()
+    }
     val transformer = Transformer.Builder(context)
-      .setEncoderFactory(encoderFactory)
+      .setEncoderFactory(encoderFactoryBuilder.build())
       .setVideoMimeType(MimeTypes.VIDEO_H264)
       .setAudioMimeType(MimeTypes.AUDIO_AAC)
       .addListener(object : Transformer.Listener {
@@ -103,6 +131,11 @@ internal class ClipExporter(private val context: Context) {
         }
 
         override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+          Log.e(
+            VIDEO_EDITOR_LOG_TAG,
+            "Transformer export error code=${exportException.errorCodeName} (${exportException.errorCode}): ${exportException.message}",
+            exportException,
+          )
           if (continuation.isActive) continuation.resumeWithException(exportException)
         }
       }).build()

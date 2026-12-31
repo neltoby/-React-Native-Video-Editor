@@ -22,6 +22,7 @@ import { StudioVoiceoverWaveform } from './StudioVoiceoverWaveform';
 import { StudioDirectPreview, type StudioPreviewTransport } from './StudioDirectPreview';
 import { directStudioPreviewPlan } from '../services/studioDirectPreview';
 import { studioCaptionAt } from '../services/studioCaptions';
+import { configureAudioMode } from '../services/audioMode';
 
 const emptyRange = { startMs: 0, endMs: 1 };
 
@@ -73,6 +74,9 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
   const directActive = !!direct && direct.plan === directPlan && !busy;
   const [directPlaying, setDirectPlaying] = useState(false);
   const directCommand = useRef(0);
+  useEffect(() => {
+    void configureAudioMode();
+  }, []);
   useEffect(() => {
     if (busy) { setDirect(undefined); setDirectPlaying(false); }
   }, [busy]);

@@ -13,8 +13,9 @@ export function StudioClipPreview({ uri, playback, theme, onPlay, disabled, labe
     <View style={styles.preview}>
       {playback.failed ? <Text style={{ color: theme.danger, padding: 16 }} accessibilityRole="alert">Preview unavailable for this clip.</Text> : (
         <>
-          <Video ref={playback.player} source={source} resizeMode={ResizeMode.CONTAIN} onError={() => playback.setFailed(true)}
-            onLoad={playback.onLoad} onPlaybackStatusUpdate={playback.onStatus} progressUpdateIntervalMillis={100} style={styles.video} />
+          <Video ref={playback.player} source={source} resizeMode={ResizeMode.CONTAIN} isMuted={false} volume={1.0}
+            onError={() => playback.setFailed(true)} onLoad={playback.onLoad} onPlaybackStatusUpdate={playback.onStatus}
+            progressUpdateIntervalMillis={100} style={styles.video} />
           <View pointerEvents="box-none" style={styles.overlay}>
             <Text style={[styles.tag, { color: theme.text }]} numberOfLines={1}>{label}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={playback.playing ? 'Pause preview' : 'Play preview'}

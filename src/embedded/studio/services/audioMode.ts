@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { InterruptionModeAndroid, InterruptionModeIOS, type AudioMode } from 'expo-av';
+import { Audio, InterruptionModeAndroid, InterruptionModeIOS, type AudioMode } from 'expo-av';
 
 let pendingMode: Promise<void> = Promise.resolve();
 let recordingOwners = 0;
@@ -16,8 +16,6 @@ function setExpoAudioMode(allowsRecordingIOS: boolean): Promise<void> {
     staysActiveInBackground: false,
   };
   const next = pendingMode.then(async () => {
-    // Expo resolves ExponentAV through ExpoModulesCore, not NativeModules.
-    const { Audio } = await import('expo-av');
     await Audio.setAudioModeAsync(mode);
   });
   pendingMode = next.catch(() => {});

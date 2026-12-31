@@ -68,11 +68,11 @@ export function StudioCapture({ session, backRequest }: { session: ForkCaptureSe
       ))}{gridLines.map(percent => <View key={percent} style={[styles.gridHorizontal, { top: `${percent}%` }]} />)}</View> : null}
       {slots?.previewOverlay?.(slotProps)}
       <LinearGradient pointerEvents="none" colors={theme.cameraShade} style={styles.shade} />
-      {previewSource && capture.stitchSource ? <Video source={{ uri: capture.stitchSource }} shouldPlay resizeMode={ResizeMode.CONTAIN}
+      {previewSource && capture.stitchSource ? <Video source={{ uri: capture.stitchSource }} shouldPlay isMuted={false} volume={1.0} resizeMode={ResizeMode.CONTAIN}
         onPlaybackStatusUpdate={status => { if (status.isLoaded && (status.didJustFinish || status.positionMillis >= 3000)) setPreviewSource(false); }}
         onError={() => { setPreviewSource(false);capture.fail(new Error('Could not play the selected source video.')); }}
         style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]} /> : null}
-      {session.captureOnly && capture.take && !previewSource ? <Video source={{ uri: capture.take }} shouldPlay isLooping resizeMode={ResizeMode.COVER}
+      {session.captureOnly && capture.take && !previewSource ? <Video source={{ uri: capture.take }} shouldPlay isLooping isMuted={false} volume={1.0} resizeMode={ResizeMode.COVER}
         style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]} testID="vibe-studio-capture-preview" /> : null}
       <View style={[styles.header, { top: insets.top, left: insets.left + 15, right: insets.right + 15 }]}>
         <StudioControl icon="chevron-back" label={previewSource ? 'Close source preview' : 'Close recording studio'} onPress={() => {

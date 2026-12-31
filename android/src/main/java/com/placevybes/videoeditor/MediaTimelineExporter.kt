@@ -12,6 +12,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -30,35 +31,64 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import kotlin.math.roundToLong
 
+private const val TIMELINE_LOG_TAG = "PlaceVybesVideoEngine"
+
 @OptIn(UnstableApi::class)
 internal class MediaTimelineExporter(private val context: Context) {
   private val clips = ClipExporter(context)
 
-  suspend fun export(encoded: String): ExportedClip = clips.exportComposition(withContext(Dispatchers.IO) { compile(encoded) })
+  suspend fun export(encoded: String): ExportedClip {
+    val primaryComposition = withContext(Dispatchers.IO) { compile(encoded, highQuality = true) }
+    return try {
+      clips.exportComposition(primaryComposition, requestedBitrate = 10_000_000)
+    } catch (error: ExportException) {
+      Log.w(
+        TIMELINE_LOG_TAG,
+        "1080p enhanced export failed (${error.errorCodeName}); retrying with safe 720p fallback",
+        error,
+      )
+      val fallbackComposition = withContext(Dispatchers.IO) { compile(encoded, highQuality = false) }
+      clips.exportComposition(fallbackComposition, requestedBitrate = null)
+    }
+  }
 
-  internal fun compile(encoded: String): Composition {
+  internal fun compile(encoded: String, highQuality: Boolean = true): Composition {
     require(encoded.length <= 65_536) { "The video timeline is too large." }
     val plan = JSONObject(encoded)
     val duration = time(plan, "durationMs")
-    val (width, height) = when (plan.optString("aspect", "9:16")) {
-      "9:16" -> 1080 to 1920
-      "4:5" -> 1080 to 1350
-      "1:1" -> 1080 to 1080
-      "16:9" -> 1920 to 1080
-      else -> error("Choose a supported video aspect ratio.")
+    // Keep all output dimensions multiples of 16/8 for broad Android H.264 encoder compatibility.
+    val (width, height) = if (highQuality) {
+      when (plan.optString("aspect", "9:16")) {
+        "9:16" -> 1080 to 1920
+        "4:5" -> 1080 to 1344
+        "1:1" -> 1080 to 1080
+        "16:9" -> 1920 to 1080
+        else -> error("Choose a supported video aspect ratio.")
+      }
+    } else {
+      when (plan.optString("aspect", "9:16")) {
+        "9:16" -> 720 to 1280
+        "4:5" -> 720 to 900
+        "1:1" -> 720 to 720
+        "16:9" -> 1280 to 720
+        else -> error("Choose a supported video aspect ratio.")
+      }
     }
-    val enhance = plan.optBoolean("enhance", true)
+    val enhance = highQuality && plan.optBoolean("enhance", true)
     val visuals = plan.getJSONArray("visuals")
     val audio = plan.getJSONArray("sounds")
     require(plan.getInt("version") == 1 && duration in 1L..600_000L && visuals.length() in 1..32 && audio.length() <= 8) {
       "The video timeline is invalid."
     }
-    val primary = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO))
+
+    val compiledVisuals = mutableListOf<EditedMediaItem>()
+    var primaryHasAudio = false
     var position = 0L
     for (index in 0 until visuals.length()) {
       val clip = visuals.getJSONObject(index)
@@ -68,14 +98,17 @@ internal class MediaTimelineExporter(private val context: Context) {
       require(speed in listOf(0.5, 1.0, 2.0) && (clip.getString("kind") == "video" || speed == 1.0)) { "Choose a supported recording speed." }
       val outputLength = ((range.endMs - range.startMs) / speed).toLong()
       require(outputLength in 1..(duration - position)) { "The edited video exceeds its timeline duration." }
+      val requestedGain = gain(clip, "originalGain")
       val (item, removeAudio) = when (clip.getString("kind")) {
         "image" -> {
           require(range.startMs == 0L) { "Image holds must start at zero." }
           MediaItem.Builder().setUri(uri).setImageDurationMs(range.endMs).build() to false
         }
         "video" -> {
-          range.requireWithin(clips.inspect(uri))
-          clipped(uri, range) to (gain(clip, "originalGain") == 0f)
+          val safeRange = range.clampWithin(clips.inspect(uri))
+          val hasSourceAudio = requestedGain > 0f && clips.hasAudioTrack(uri)
+          if (hasSourceAudio) primaryHasAudio = true
+          clipped(uri, safeRange) to !hasSourceAudio
         }
         else -> error("Use a video or photo on the visual track.")
       }
@@ -87,16 +120,26 @@ internal class MediaTimelineExporter(private val context: Context) {
           add(HslAdjustment.Builder().adjustSaturation(8f).build())
         }
       }
+      val audioEffects = if (removeAudio) emptyList() else volume(requestedGain)
       val builder = EditedMediaItem.Builder(item).setFrameRate(30).setRemoveAudio(removeAudio)
-        .setEffects(Effects(volume(gain(clip, "originalGain")), videoEffects))
+        .setEffects(Effects(audioEffects, videoEffects))
       if (speed != 1.0) builder.setSpeed(object : SpeedProvider {
         override fun getSpeed(timeUs: Long): Float = speed.toFloat()
         override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
       })
-      primary.addItem(builder.build())
+      compiledVisuals.add(builder.build())
       position += outputLength
     }
     require(position == duration) { "The visual track must match the timeline duration." }
+
+    val primaryTrackTypes = if (primaryHasAudio) {
+      setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
+    } else {
+      setOf(C.TRACK_TYPE_VIDEO)
+    }
+    val primary = EditedMediaItemSequence.Builder(primaryTrackTypes)
+    compiledVisuals.forEach { primary.addItem(it) }
+
     val sequences = mutableListOf(primary.build())
     for (index in 0 until audio.length()) {
       val clip = audio.getJSONObject(index)
@@ -106,10 +149,10 @@ internal class MediaTimelineExporter(private val context: Context) {
       require(start in 0 until duration && range.endMs - range.startMs <= duration - start) { "Audio extends past the visual track." }
       if (volume == 0f) continue
       val uri = localUri(clip)
-      range.requireWithin(audioDuration(uri))
+      val safeRange = range.clampWithin(audioDuration(uri))
       val sequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
       if (start > 0) sequence.addGap(start * 1000)
-      sequence.addItem(EditedMediaItem.Builder(clipped(uri, range)).setRemoveVideo(true)
+      sequence.addItem(EditedMediaItem.Builder(clipped(uri, safeRange)).setRemoveVideo(true)
         .setEffects(Effects(volume(volume), emptyList())).build())
       sequences.add(sequence.build())
     }

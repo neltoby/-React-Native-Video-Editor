@@ -1,6 +1,7 @@
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { configureAudioMode } from '../services/audioMode';
 import { useStudioPlayback } from '../hooks/useStudioPlayback';
 import { useStudioTrim } from '../hooks/useStudioTrim';
 import type { ForkEditorSession } from '../services/forkEditorSession';
@@ -18,6 +19,7 @@ export function StudioEditor({ session }: { session: ForkEditorSession }) {
   const size = useRef(1);
   const [failedSource, setFailedSource] = useState<string>();
   const [picking, setPicking] = useState(false);
+  useEffect(() => { void configureAudioMode(); }, []);
   const busy = trim.status !== 'editing';
   const replace = () => Alert.alert('Replace video?', 'Choose a different clip. The current edit stays until the new video opens.', [
     { text: 'Keep video', style: 'cancel' },
