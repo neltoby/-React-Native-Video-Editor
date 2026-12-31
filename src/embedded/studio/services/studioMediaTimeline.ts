@@ -83,11 +83,16 @@ export function resizeStudioSound(sound: StudioSound, edge: 'start' | 'end', del
 }
 
 export function buildStudioRenderPlan(project: StudioMediaTimeline, destinationMax?: number): StudioRenderPlan {
-  const durationMs = studioTimelineDuration(project.visuals);
+  const visualDurationMs = studioTimelineDuration(project.visuals);
   const limit = Math.min(destinationMax ?? STUDIO_MAX_DURATION_MS, STUDIO_MAX_DURATION_MS);
-  if (!project.visuals.length || project.visuals.length > STUDIO_VISUAL_LIMIT || project.sounds.length > STUDIO_SOUND_LIMIT || durationMs > limit) {
+  if (!project.visuals.length || project.visuals.length > STUDIO_VISUAL_LIMIT || project.sounds.length > STUDIO_SOUND_LIMIT || visualDurationMs > limit) {
     throw new Error('Keep the timeline within the destination’s clip and duration limits.');
   }
+  const voiceoverEndMs = project.sounds.reduce((furthest, clip) => {
+    if (clip.kind !== 'voiceover') return furthest;
+    return Math.max(furthest, clip.atMs + Math.max(0, clip.range.endMs - clip.range.startMs));
+  }, 0);
+  const durationMs = Math.min(limit, Math.max(visualDurationMs, voiceoverEndMs));
   if (project.aspect && !STUDIO_ASPECTS.includes(project.aspect)) throw new Error('Choose a supported video aspect ratio.');
   function assertRange(clip: StudioVisual | StudioSound) {
     const { startMs, endMs } = clip.range;

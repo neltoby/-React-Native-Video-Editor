@@ -60,7 +60,7 @@ public struct MediaTimeline: Decodable, Sendable {
       total += length
       try Self.requireFile(clip.uri)
     }
-    guard total == durationMs else { throw ClipExportError.invalidRange }
+    guard total > 0, total <= durationMs else { throw ClipExportError.invalidRange }
     let cues = captions ?? []
     guard cues.count <= 100 else { throw ClipExportError.invalidRange }
     var previousEnd: Int64 = 0

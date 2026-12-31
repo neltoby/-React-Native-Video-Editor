@@ -75,3 +75,15 @@ it('allows resizing either edge within the source and the destination duration',
   const remote = { ...timeline, visuals: timeline.visuals.map(clip => ({ ...clip, uri: 'https://test.invalid/clip' })) };
   expect(() => buildStudioRenderPlan(remote)).toThrow('local media');
 });
+
+it('extends the render and live preview duration when a voiceover is longer than the video track', () => {
+  const extended: StudioMediaTimeline = {
+    visuals: [{ uri: 'file:///short.mp4', kind: 'video', name: 'Short', durationMs: 3000, range: { startMs: 0, endMs: 3000 } }],
+    sounds: [{ uri: 'file:///voice.m4a', kind: 'voiceover', name: 'Voiceover', durationMs: 5200, atMs: 0, range: { startMs: 0, endMs: 5200 } }],
+  };
+  expect(buildStudioRenderPlan(extended, 10_000)).toMatchObject({
+    durationMs: 5200,
+    visuals: [{ uri: 'file:///short.mp4', startMs: 0, endMs: 3000 }],
+    sounds: [{ uri: 'file:///voice.m4a', atMs: 0, startMs: 0, endMs: 5200 }],
+  });
+});

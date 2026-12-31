@@ -1,6 +1,7 @@
 package com.placevybes.videoeditor
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -13,6 +14,8 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.Log
+import java.io.File
+import java.io.FileOutputStream
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -134,7 +137,27 @@ internal class MediaTimelineExporter(private val context: Context) {
       compiledVisuals.add(builder.build())
       position += outputLength
     }
-    require(position == duration) { "The visual track must match the timeline duration." }
+    require(position in 1L..duration) { "The visual track must not exceed the timeline duration." }
+    val tailMs = duration - position
+    if (tailMs > 0L) {
+      val blackItem = MediaItem.Builder()
+        .setUri(Uri.fromFile(blackFrameFile()))
+        .setImageDurationMs(tailMs)
+        .build()
+      val blackEdited = EditedMediaItem.Builder(blackItem)
+        .setDurationUs(tailMs * 1000L)
+        .setFrameRate(30)
+        .setRemoveAudio(false)
+        .setEffects(
+          Effects(
+            emptyList(),
+            listOf(Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT)),
+          ),
+        )
+        .build()
+      compiledVisuals.add(blackEdited)
+      position += tailMs
+    }
 
     val primaryTrackTypes = if (primaryHasAudio) {
       setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
@@ -185,6 +208,24 @@ internal class MediaTimelineExporter(private val context: Context) {
       composition.setEffects(Effects(emptyList(), listOf(OverlayEffect(listOf(TimelineCaptionOverlay(captions))))))
     }
     return composition.build()
+  }
+
+  private fun blackFrameFile(): File {
+    val directory = File(context.cacheDir, "placevybes-video-editor")
+    if (!directory.isDirectory) directory.mkdirs()
+    val file = File(directory, "black-frame-16x16.png")
+    if (!file.isFile || file.length() == 0L) {
+      val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+      bitmap.eraseColor(Color.BLACK)
+      try {
+        FileOutputStream(file).use { out ->
+          bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }
+      } finally {
+        bitmap.recycle()
+      }
+    }
+    return file
   }
 
   private fun clipped(uri: Uri, range: ClipRange) = MediaItem.Builder().setUri(uri).setClippingConfiguration(

@@ -182,12 +182,11 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
     slideshow.pause();
     const next = Math.max(0, Math.min(value, timelineExtentMs));
     setPosition(next);
+    if (directActive) { sendDirect(direct.plan, false, next); return; }
     if (next > timeline.durationMs) {
-      if (directActive) sendDirect(direct.plan, false, timeline.durationMs);
       requestSeek(undefined);
       return;
     }
-    if (directActive) { sendDirect(direct.plan, false, next); return; }
     if (timeline.preview) {
       requestSeek({ uri: timeline.preview.uri, time: next });
       return;
@@ -221,7 +220,7 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
     focusImport(await timeline.importVisuals(newLane, audition?.lane ?? 0));
   }
   async function playFullEdit() {
-    const start = studioPreviewStart(position, timeline.durationMs);
+    const start = studioPreviewStart(position, timelineExtentMs);
     setPosition(start);
     if (silentSlideshow) {
       if (slideshow.playing) slideshow.pause();
@@ -256,11 +255,14 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
         <Text accessibilityLiveRegion="polite" style={{ color: theme.text, textAlign: 'center', paddingHorizontal: 8 }}>
           {timeline.status === 'complete' ? 'Export complete' : timeline.status === 'exporting' ? 'Exporting video…' : 'Rendering preview…'}
         </Text>
-      </View> : beyondVideoTrack && !directActive ? <View testID="studio-empty-video-preview" style={styles.emptyPreview} />
+      </View> : beyondVideoTrack && !directActive ? <View testID="studio-empty-video-preview" style={styles.emptyPreview}>
+        {timeline.recording ? null : <View style={styles.photoPlay}><StudioControl icon="play"
+          label="Play full edit" theme={theme} variant="glass" disabled={busy} onPress={() => { void playFullEdit(); }} /></View>}
+      </View>
       : directActive && !silentSlideshow ? <StudioDirectPreview plan={direct.plan} transport={direct.transport}
         playing={directPlaying} theme={theme} onPosition={onDirectPosition}
         photoUri={photosOnly ? locateStudioVisual(timeline.project.visuals, position)?.uri : undefined}
-        onToggle={() => sendDirect(direct.plan, !directPlaying, directPlaying ? undefined : studioPreviewStart(position, timeline.durationMs))}
+        onToggle={() => sendDirect(direct.plan, !directPlaying, directPlaying ? undefined : studioPreviewStart(position, timelineExtentMs))}
         onFailure={() => {
           setDirectFailed(direct.plan); setDirect(undefined);
         }} /> : uri && !silentSlideshow && (timeline.preview || audition?.kind === 'video')
