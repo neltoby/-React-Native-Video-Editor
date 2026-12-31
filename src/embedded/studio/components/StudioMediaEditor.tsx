@@ -79,6 +79,7 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
   const voiceoverAutoStopRef = useRef(false);
   const toggleVoiceoverRef = useRef(timeline.toggleVoiceover);
   toggleVoiceoverRef.current = timeline.toggleVoiceover;
+  const [voiceoverElapsedMs, setVoiceoverElapsedMs] = useState(0);
   const voiceoverStartMs = activeRecordingVisual
     ? Math.max(
       activeRecordingVisual.range.startMs,
@@ -92,21 +93,26 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
     if (!transportDragging.current) setPosition(studioPlaybackPosition(value, { startMs: rangeStart, endMs: rangeEnd }, playbackOffset));
   }, [rangeStart, rangeEnd, playbackOffset]);
   useEffect(() => {
-    if (!timeline.recording) return;
+    if (!timeline.recording) {
+      setVoiceoverElapsedMs(0);
+      return;
+    }
     const origin = voiceoverOriginRef.current;
     const startedAt = Date.now();
-    const duration = timeline.durationMs;
+    const videoDuration = timeline.durationMs;
+    const maxDuration = timeline.maxDurationMs;
     const timer = setInterval(() => {
-      const next = Math.min(duration, origin + (Date.now() - startedAt));
-      setPosition(next);
-      if (next >= duration && !voiceoverAutoStopRef.current) {
+      const elapsed = Math.max(0, Date.now() - startedAt);
+      setVoiceoverElapsedMs(elapsed);
+      setPosition(Math.min(videoDuration, origin + elapsed));
+      if (origin + elapsed >= maxDuration && !voiceoverAutoStopRef.current) {
         voiceoverAutoStopRef.current = true;
         clearInterval(timer);
-        void toggleVoiceoverRef.current(duration);
+        void toggleVoiceoverRef.current(Math.min(videoDuration, maxDuration));
       }
     }, 50);
     return () => clearInterval(timer);
-  }, [timeline.recording, timeline.durationMs]);
+  }, [timeline.recording, timeline.durationMs, timeline.maxDurationMs]);
   const handleToggleVoiceover = () => {
     if (timeline.recording) {
       voiceoverAutoStopRef.current = true;
@@ -116,6 +122,7 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
     const startPos = position >= timeline.durationMs - 150 ? 0 : position;
     voiceoverOriginRef.current = startPos;
     voiceoverAutoStopRef.current = false;
+    setVoiceoverElapsedMs(0);
     setPosition(startPos);
     void timeline.toggleVoiceover(startPos);
   };
@@ -266,7 +273,7 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
     </View> : null}
     {!captionSheet && timeline.error ? <Text accessibilityRole="alert" style={[styles.previewError, { color: theme.danger }]}>{timeline.error}</Text> : null}
     {timeline.recording ? <View style={styles.voiceoverMeter}><StudioVoiceoverWaveform
-      theme={theme} subscribe={timeline.subscribeVoiceoverMeter} positionMs={position} durationMs={timeline.durationMs} /></View> : null}
+      theme={theme} subscribe={timeline.subscribeVoiceoverMeter} positionMs={voiceoverOriginRef.current + voiceoverElapsedMs} durationMs={timeline.durationMs} /></View> : null}
     <ScrollView contentContainerStyle={styles.body} scrollEnabled={!resizing}>
       <View style={styles.transport}>
         <Text style={[styles.digits, { color: theme.muted }]}>{formatStudioTime(Math.min(position, timeline.durationMs))}</Text>

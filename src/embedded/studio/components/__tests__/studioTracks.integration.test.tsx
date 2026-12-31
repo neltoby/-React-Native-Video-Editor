@@ -88,12 +88,15 @@ it('updates the waveform from native levels and detaches on close', async () => 
   expect(unsubscribe).toHaveBeenCalledTimes(1);
 });
 
-it('displays live recording progress relative to total video duration in the voiceover strip', async () => {
+it('displays live recording progress relative to total video duration in the voiceover strip, including past video end', async () => {
   let root!: ReactTestRenderer;
   await act(async () => {
     root = TestRenderer.create(<StudioVoiceoverWaveform theme={theme} subscribe={() => () => {}} positionMs={2400} durationMs={15000} />);
   });
-  const text = root.root.findByType('span');
-  expect(text.props.children).toBe('Recording · 0:02.4 / 0:15.0');
+  expect(root.root.findByType('span').props.children).toBe('Recording · 0:02.4 / 0:15.0');
+  await act(async () => {
+    root.update(<StudioVoiceoverWaveform theme={theme} subscribe={() => () => {}} positionMs={18500} durationMs={15000} />);
+  });
+  expect(root.root.findByType('span').props.children).toBe('Recording · 0:18.5 / 0:15.0');
   await act(async () => root.unmount());
 });

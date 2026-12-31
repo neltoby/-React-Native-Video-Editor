@@ -13,7 +13,7 @@ export const StudioVoiceoverWaveform = memo(function StudioVoiceoverWaveform({
   const [samples, setSamples] = useState<readonly number[]>(silence);
   useEffect(() => subscribe(level => setSamples(previous => appendVoiceoverMeterSample(previous, level))), [subscribe]);
   const label = positionMs != null && durationMs != null && durationMs > 0
-    ? `Recording · ${formatStudioTime(Math.min(positionMs, durationMs))} / ${formatStudioTime(durationMs)}`
+    ? `Recording · ${formatStudioTime(positionMs)} / ${formatStudioTime(durationMs)}`
     : 'Recording voiceover';
 
   return <View testID="studio-voiceover-waveform" style={[styles.row, { backgroundColor: theme.surface }]}>

@@ -113,7 +113,8 @@ export function useStudioMediaTimeline(session: ForkEditorSession) {
   function appendSound(uri: string, name: string, length: number, kind: StudioSound['kind'], positionMs: number) {
     if (project.sounds.length >= STUDIO_SOUND_LIMIT) throw new Error('Remove an audio clip before adding another.');
     const atMs = Math.max(0, Math.min(Math.round(positionMs), durationMs - Math.min(250, durationMs)));
-    const endMs = Math.min(length, durationMs - atMs);
+    // Preserve full recorded voiceover range so extending the visual timeline later reveals the rest automatically.
+    const endMs = kind === 'voiceover' ? length : Math.min(length, durationMs - atMs);
     if (!Number.isFinite(endMs) || endMs <= 0) throw new Error('No usable audio was recorded or selected.');
     if (mounted.current) change({ ...project, sounds: [...project.sounds, {
       uri, kind, name, durationMs: length, atMs, range: { startMs: 0, endMs },

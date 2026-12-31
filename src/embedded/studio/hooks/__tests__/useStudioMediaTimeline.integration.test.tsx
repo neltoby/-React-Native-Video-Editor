@@ -193,3 +193,32 @@ it('keeps voiceover alive if Android permission prompt backgrounds the app durin
     Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', previous);
   }
 });
+
+it('preserves a voiceover recorded longer than the current video so extending the video reveals the full audio', async () => {
+  let hook!: ReturnType<typeof useStudioMediaTimeline>;
+  let root!: ReactTestRenderer;
+  const session: ForkEditorSession = {
+    stage: 'editor', sourceUri: 'file:///short.mp4', durationMs: 3000, maxDurationMs: 12_000,
+    exportClip: jest.fn<ForkEditorSession['exportClip']>(), finish: jest.fn(), cancel: jest.fn(),
+    isExporting: () => false, restartCapture: jest.fn(),
+    openSource: jest.fn<ForkEditorSession['openSource']>(), inspectSource: async () => 5000,
+  };
+  function Harness() { hook = useStudioMediaTimeline(session); return null; }
+  const previous = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+  mockVoiceoverStop.mockResolvedValueOnce({ uri: 'file:///long-voice.m4a', name: 'Voiceover', durationMs: 6500 });
+  try {
+    await act(async () => { root = TestRenderer.create(<Harness />); });
+    await act(async () => hook.toggleVoiceover(0));
+    await act(async () => hook.toggleVoiceover(3000));
+    expect(hook.project.sounds[0]).toMatchObject({
+      uri: 'file:///long-voice.m4a',
+      kind: 'voiceover',
+      durationMs: 6500,
+      range: { startMs: 0, endMs: 6500 },
+    });
+  } finally {
+    await act(async () => root?.unmount());
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', previous);
+  }
+});
