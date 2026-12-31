@@ -222,9 +222,10 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
   }
   async function playFullEdit() {
     const start = studioPreviewStart(position, timeline.durationMs);
+    setPosition(start);
     if (silentSlideshow) {
       if (slideshow.playing) slideshow.pause();
-      else { setPosition(start); slideshow.play(start); }
+      else slideshow.play(start);
       return;
     }
     if (directPlan) {
@@ -255,7 +256,7 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
         <Text accessibilityLiveRegion="polite" style={{ color: theme.text, textAlign: 'center', paddingHorizontal: 8 }}>
           {timeline.status === 'complete' ? 'Export complete' : timeline.status === 'exporting' ? 'Exporting video…' : 'Rendering preview…'}
         </Text>
-      </View> : beyondVideoTrack ? <View testID="studio-empty-video-preview" style={styles.emptyPreview} />
+      </View> : beyondVideoTrack && !directActive ? <View testID="studio-empty-video-preview" style={styles.emptyPreview} />
       : directActive && !silentSlideshow ? <StudioDirectPreview plan={direct.plan} transport={direct.transport}
         playing={directPlaying} theme={theme} onPosition={onDirectPosition}
         photoUri={photosOnly ? locateStudioVisual(timeline.project.visuals, position)?.uri : undefined}
