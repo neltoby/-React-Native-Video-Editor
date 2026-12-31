@@ -283,7 +283,7 @@ export function StudioMediaEditor({ session }: { session: ForkEditorSession }) {
           selected={!timeline.project.captionsHidden && captions.length > 0} onPress={() => openCaptions()} />
         <StudioControl icon="musical-note-outline" label="Add sound" theme={theme} variant="tile" disabled={busy} onPress={addSound} />
         <StudioControl icon={timeline.recording ? 'stop' : 'mic-outline'} label={timeline.recording ? 'Use voice recording' : 'Record voiceover'}
-          theme={theme} variant="tile" disabled={timeline.status !== 'idle'} onPress={() => { void timeline.toggleVoiceover(position); }} />
+          theme={theme} variant="tile" selected={timeline.recording} disabled={timeline.status !== 'idle'} onPress={() => { void timeline.toggleVoiceover(position); }} />
         <StudioControl icon="refresh-outline" label="Start over" theme={theme} variant="tile" disabled={busy} onPress={restart} />
         {session.presentation?.editorSlots?.tools?.({ theme, disabled: busy, sourceUri: session.sourceUri })}
       </View>

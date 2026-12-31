@@ -34,6 +34,7 @@ export function useStudioMediaTimeline(session: ForkEditorSession) {
   const mounted = useRef(true);
   const locked = useRef(false);
   const voice = useRef<ReturnType<typeof createVoiceoverCapture> | undefined>(undefined);
+  const voiceRecordingActive = useRef(false);
   const voiceStart = useRef(0);
   const meterListeners = useRef(new Set<(level: number) => void>());
   const subscribeVoiceoverMeter = useCallback((listener: (level: number) => void) => {
@@ -47,8 +48,12 @@ export function useStudioMediaTimeline(session: ForkEditorSession) {
   useEffect(() => {
     mounted.current = true;
     const interrupt = AppState.addEventListener('change', next => {
-      if (next !== 'background' || !voice.current) return;
-      const interrupted = voice.current;voice.current = undefined;
+      // Only discard an active recording; an Android permission dialog fires background
+      // while voiceoverCapture.start() is still awaiting permission.
+      if (next !== 'background' || !voice.current || !voiceRecordingActive.current) return;
+      const interrupted = voice.current;
+      voice.current = undefined;
+      voiceRecordingActive.current = false;
       setRecording(false);
       void interrupted.discard().catch(() => {});
     });
@@ -56,6 +61,7 @@ export function useStudioMediaTimeline(session: ForkEditorSession) {
       mounted.current = false;
       if (handoff.current) clearTimeout(handoff.current);
       interrupt.remove();
+      voiceRecordingActive.current = false;
       void voice.current?.discard().catch(() => {});
     };
   }, []);
@@ -123,11 +129,16 @@ export function useStudioMediaTimeline(session: ForkEditorSession) {
   async function toggleVoiceover(positionMs: number) {
     if (recording && voice.current) {
       const active = voice.current;
+      voiceRecordingActive.current = false;
       await work(async () => {
         try {
           const clip = await active.stop();
           if (clip) appendSound(clip.uri, clip.name, clip.durationMs, 'voiceover', voiceStart.current);
-        } finally { voice.current = undefined;if (mounted.current) setRecording(false); }
+        } finally {
+          voice.current = undefined;
+          voiceRecordingActive.current = false;
+          if (mounted.current) setRecording(false);
+        }
       });
       return;
     }
@@ -138,12 +149,19 @@ export function useStudioMediaTimeline(session: ForkEditorSession) {
         meterListeners.current.forEach(listener => listener(level));
       }, session.acquireRecordingAudioMode);
       voice.current = recorder;
+      voiceRecordingActive.current = false;
       voiceStart.current = positionMs;
       try {
         await recorder.start();
-        if (mounted.current && voice.current === recorder) setRecording(true);
+        if (mounted.current && voice.current === recorder) {
+          voiceRecordingActive.current = true;
+          setRecording(true);
+        }
       } catch (reason) {
-        if (voice.current === recorder) voice.current = undefined;
+        if (voice.current === recorder) {
+          voice.current = undefined;
+          voiceRecordingActive.current = false;
+        }
         throw reason;
       }
     });

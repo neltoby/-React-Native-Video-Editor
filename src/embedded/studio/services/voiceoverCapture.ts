@@ -30,7 +30,12 @@ export function createVoiceoverCapture(onLevel?: (level: number) => void, acquir
     state = 'starting';
     starting = (async () => {
       try {
-        const permission = await Audio.requestPermissionsAsync();
+        // Check existing permission first: on Android, requestPermissionsAsync launches
+        // GrantPermissionsActivity even when already granted, pausing the host activity.
+        const existing = typeof Audio.getPermissionsAsync === 'function'
+          ? await Audio.getPermissionsAsync()
+          : undefined;
+        const permission = existing?.granted ? existing : await Audio.requestPermissionsAsync();
         if (!permission.granted) throw new Error('Allow microphone access to record a voiceover.');
         releaseAudioMode = await acquireMode();
         const { recording } = await Audio.Recording.createAsync(

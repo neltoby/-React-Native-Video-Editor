@@ -2,6 +2,7 @@ import { beforeEach, expect, it, jest } from '@jest/globals';
 import { createVoiceoverCapture } from '../voiceoverCapture';
 import { inspectStudioAudio } from '../studioAudioInspection';
 
+const mockGetPermission = jest.fn<() => Promise<{ granted: boolean }>>();
 const mockPermission = jest.fn<() => Promise<{ granted: boolean }>>();
 type MeterStatus = { isRecording: boolean; metering?: number };
 const mockOpenRecording = jest.fn<(options: unknown, listener: ((status: MeterStatus) => void) | null, interval: number | null) => Promise<unknown>>();
@@ -12,6 +13,7 @@ const mockDelete = jest.fn<() => Promise<void>>();
 const mockRecordMode = jest.fn<() => Promise<void>>();
 const mockPlaybackMode = jest.fn<() => Promise<void>>();
 jest.mock('expo-av', () => ({ Audio: {
+  getPermissionsAsync: () => mockGetPermission(),
   requestPermissionsAsync: () => mockPermission(),
   Recording: { createAsync: (...args: Parameters<typeof mockOpenRecording>) => mockOpenRecording(...args) }, RecordingOptionsPresets: { HIGH_QUALITY: {} },
 } }));
@@ -27,6 +29,7 @@ jest.mock('../studioAudioInspection', () => ({ inspectStudioAudio: jest.fn() }))
 
 beforeEach(() => {
   jest.resetAllMocks();
+  mockGetPermission.mockResolvedValue({ granted: false });
   mockPermission.mockResolvedValue({ granted: true });
   mockRecordMode.mockResolvedValue(undefined);
   mockPlaybackMode.mockResolvedValue(undefined);
@@ -128,4 +131,13 @@ it('samples real microphone levels only during a take and detaches when stopped'
   onStatus?.({ isRecording: true, metering: 0 });
   expect(receive.mock.calls).toEqual([[0], [0.5 ** 1.5], [1]]);
   expect(mockSetStatusListener).toHaveBeenCalledWith(null);
+});
+
+it('skips requestPermissionsAsync when microphone permission is already granted', async () => {
+  mockGetPermission.mockResolvedValueOnce({ granted: true });
+  const capture = createVoiceoverCapture();
+  await capture.start();
+  expect(mockGetPermission).toHaveBeenCalledTimes(1);
+  expect(mockPermission).not.toHaveBeenCalled();
+  await capture.stop();
 });

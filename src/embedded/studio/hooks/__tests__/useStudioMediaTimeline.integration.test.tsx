@@ -4,9 +4,19 @@ import type { ForkEditorSession } from '../../services/forkEditorSession';
 import { pickTimelineVisuals } from '../../services/timelineMediaImport';
 import { useStudioMediaTimeline } from '../useStudioMediaTimeline';
 
+let appStateListener: ((state: string) => void) | undefined;
+const mockVoiceoverStart = jest.fn<() => Promise<void>>(async () => {});
+const mockVoiceoverStop = jest.fn(async () => ({ uri: 'file:///voice.m4a', name: 'Voiceover', durationMs: 1250 }));
+const mockVoiceoverDiscard = jest.fn(async () => {});
+
 jest.mock('react-native', () => ({
   Alert: { alert: jest.fn() },
-  AppState: { addEventListener: () => ({ remove: jest.fn() }) },
+  AppState: {
+    addEventListener: (_event: string, listener: (state: string) => void) => {
+      appStateListener = listener;
+      return { remove: jest.fn(() => { if (appStateListener === listener) appStateListener = undefined; }) };
+    },
+  },
 }));
 jest.mock('../../services/timelineMediaImport', () => ({
   pickTimelineVisuals: jest.fn(async () => [{ uri: 'file:///still.png', name: 'Still', kind: 'image' }]),
@@ -18,9 +28,9 @@ jest.mock('../../services/studioAudioInspection', () => ({
 }));
 jest.mock('../../services/voiceoverCapture', () => ({
   createVoiceoverCapture: () => ({
-    start: async () => {},
-    stop: async () => ({ uri: 'file:///voice.m4a', name: 'Voiceover', durationMs: 1250 }),
-    discard: async () => {},
+    start: () => mockVoiceoverStart(),
+    stop: () => mockVoiceoverStop(),
+    discard: () => mockVoiceoverDiscard(),
   }),
 }));
 
@@ -142,6 +152,42 @@ it('does not change the edit until oversized imports are confirmed and keeps eve
     await act(async () => { hook.confirmPendingVisuals(); });
     expect(hook.project.visuals.map(clip => clip.uri)).toEqual(['file:///existing.mp4', 'file:///new.mp4', 'file:///new.jpg']);
     expect(hook.durationMs).toBe(5000);
+  } finally {
+    await act(async () => root?.unmount());
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', previous);
+  }
+});
+
+it('keeps voiceover alive if Android permission prompt backgrounds the app during start, then discards on real background', async () => {
+  let hook!: ReturnType<typeof useStudioMediaTimeline>;
+  let root!: ReactTestRenderer;
+  const session: ForkEditorSession = {
+    stage: 'editor', sourceUri: 'file:///existing.mp4', durationMs: 5000, maxDurationMs: 5000,
+    exportClip: jest.fn<ForkEditorSession['exportClip']>(), finish: jest.fn(), cancel: jest.fn(),
+    isExporting: () => false, restartCapture: jest.fn(),
+    openSource: jest.fn<ForkEditorSession['openSource']>(), inspectSource: async () => 5000,
+  };
+  function Harness() { hook = useStudioMediaTimeline(session); return null; }
+  const previous = Reflect.get(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
+  Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+  mockVoiceoverDiscard.mockClear();
+  let resolveStart!: () => void;
+  mockVoiceoverStart.mockImplementationOnce(() => new Promise<void>(resolve => { resolveStart = resolve; }));
+  try {
+    await act(async () => { root = TestRenderer.create(<Harness />); });
+    let startPromise!: Promise<void>;
+    await act(async () => {
+      startPromise = hook.toggleVoiceover(0);
+      appStateListener?.('background');
+      resolveStart();
+      await startPromise;
+    });
+    expect(mockVoiceoverDiscard).not.toHaveBeenCalled();
+    expect(hook.recording).toBe(true);
+
+    await act(async () => { appStateListener?.('background'); });
+    expect(mockVoiceoverDiscard).toHaveBeenCalledTimes(1);
+    expect(hook.recording).toBe(false);
   } finally {
     await act(async () => root?.unmount());
     Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', previous);
